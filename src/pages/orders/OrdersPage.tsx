@@ -19,6 +19,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { SelectionField } from '../../components/ui/SearchableSelectionDialog';
+import { useScrollLock } from '../../hooks/useScrollLock';
 
 const ALL_ORDER_STATUSES: OrderStatus[] = [
   'New',
@@ -60,6 +61,8 @@ export const OrdersPage: React.FC = () => {
     () => orders.find((o) => o.id === selectedOrderId) || null,
     [orders, selectedOrderId]
   );
+
+  useScrollLock(Boolean(selectedOrder));
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -322,7 +325,7 @@ export const OrdersPage: React.FC = () => {
             className="fixed inset-0 bg-[#17251D]/45 backdrop-blur-[2px]"
             onClick={() => setSelectedOrderId(null)}
           />
-          <div className="relative z-10 flex h-full w-full max-w-xl flex-col bg-white shadow-2xl">
+          <div className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-[#E6EBE5] bg-white dark:border-[#2A302D] dark:bg-[#191D1B]">
             <div className="flex items-center justify-between border-b border-[#E6EBE5] px-6 py-4">
               <div>
                 <div className="flex items-center gap-2.5">
@@ -344,7 +347,7 @@ export const OrdersPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex-1 space-y-6 overflow-y-auto p-6">
+            <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain p-6">
               {/* Customer Details */}
               <div className="rounded-2xl border border-[#E6EBE5] bg-[#F7F8F3]/70 p-4">
                 <p className="text-[11px] font-bold tracking-wider text-[#718078] uppercase">

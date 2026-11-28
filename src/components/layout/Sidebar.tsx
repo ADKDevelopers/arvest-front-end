@@ -26,6 +26,8 @@ import {
 import { useApp } from '../../context/AppContext';
 import { UserRole } from '../../types';
 import { ArvestCartLogo } from '../ui/ArvestCartLogo';
+import { SidebarSkeleton } from '../ui/Skeleton';
+import { useScrollLock } from '../../hooks/useScrollLock';
 
 interface NavItem {
   label: string;
@@ -40,6 +42,7 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  isNavigationLoading?: boolean;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -47,10 +50,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
+  isNavigationLoading = false,
 }) => {
   const { currentUser, logout, orders, deliveryPartners, returns, notifications } = useApp();
   const location = useLocation();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
+  useScrollLock(mobileOpen);
 
   const role: UserRole = currentUser?.role || 'admin';
   const pendingOrdersCount = orders.filter((o) =>
@@ -134,6 +140,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const renderContent = (isMobile = false) => {
     const isCollapsed = !isMobile && collapsed;
 
+    if (isNavigationLoading) {
+      return <SidebarSkeleton collapsed={isCollapsed} />;
+    }
+
     return (
       <div className="flex h-full flex-col bg-[#174D35] text-white dark:border-r dark:border-[#2A302D] dark:bg-[#151917]">
         {/* Brand Top */}
@@ -192,7 +202,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Navigation Groups */}
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        <nav className="no-scrollbar flex-1 space-y-5 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-4">
           {navGroups.map((group) => {
             const visibleItems = group.items.filter((item) => item.roles.includes(role));
             if (visibleItems.length === 0) return null;

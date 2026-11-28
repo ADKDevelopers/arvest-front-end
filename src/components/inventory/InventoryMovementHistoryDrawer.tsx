@@ -5,6 +5,7 @@ import { formatDateTime } from '../../utils/format';
 import { StatusBadge } from '../ui/StatusBadge';
 import { EmptyState } from '../ui/Common';
 import { SelectionField } from '../ui/SearchableSelectionDialog';
+import { useScrollLock } from '../../hooks/useScrollLock';
 
 interface InventoryMovementHistoryDrawerProps {
   open: boolean;
@@ -23,6 +24,8 @@ export const InventoryMovementHistoryDrawer: React.FC<InventoryMovementHistoryDr
   const [productFilter, setProductFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState<'All' | AdjustmentType>('All');
   const [dateFilter, setDateFilter] = useState('');
+
+  useScrollLock(open);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -50,7 +53,7 @@ export const InventoryMovementHistoryDrawer: React.FC<InventoryMovementHistoryDr
         className="fixed inset-0 bg-[#17251D]/45 backdrop-blur-[2px]"
         onClick={onClose}
       />
-      <div className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-[#E6EBE5] bg-white shadow-2xl">
+      <div className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-[#E6EBE5] bg-white dark:border-[#2A302D] dark:bg-[#191D1B]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E6EBE5] px-6 py-4">
           <div className="flex items-center gap-2.5">
@@ -131,7 +134,7 @@ export const InventoryMovementHistoryDrawer: React.FC<InventoryMovementHistoryDr
         </div>
 
         {/* Movement Timeline */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-6">
           {filtered.length === 0 ? (
             <EmptyState
               icon={History}

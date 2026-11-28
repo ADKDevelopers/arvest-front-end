@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ThemeMode, useTheme } from '../../context/ThemeContext';
+import { HeaderSkeleton } from '../ui/Skeleton';
 
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'Dashboard',
@@ -43,7 +44,13 @@ export const Header: React.FC<{
   onOpenMobileSidebar: () => void;
   sidebarCollapsed?: boolean;
   onExpandSidebar?: () => void;
-}> = ({ onOpenMobileSidebar, sidebarCollapsed = false, onExpandSidebar }) => {
+  isHeaderLoading?: boolean;
+}> = ({
+  onOpenMobileSidebar,
+  sidebarCollapsed = false,
+  onExpandSidebar,
+  isHeaderLoading = false,
+}) => {
   const {
     currentUser,
     logout,
@@ -135,6 +142,17 @@ export const Header: React.FC<{
   }, [searchQuery, orders, products, customers, deliveryPartners, currentUser?.role]);
 
   const pathSegments = location.pathname.split('/').filter(Boolean);
+
+  if (isHeaderLoading) {
+    return (
+      <header
+        className="sticky top-0 z-30 border-b border-[#E6EBE5] bg-white/90 backdrop-blur-md"
+        aria-busy="true"
+      >
+        <HeaderSkeleton />
+      </header>
+    );
+  }
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E6EBE5] bg-white/90 backdrop-blur-md">

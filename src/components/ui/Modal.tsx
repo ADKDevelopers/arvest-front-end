@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { useScrollLock } from '../../hooks/useScrollLock';
 
 interface ModalProps {
   open: boolean;
@@ -28,6 +29,8 @@ export const Modal: React.FC<ModalProps> = ({
   children,
   footer,
 }) => {
+  useScrollLock(open);
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -58,7 +61,7 @@ export const Modal: React.FC<ModalProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#E6EBE5] bg-white shadow-[var(--neu-elevated)] sm:max-h-[90vh] sm:rounded-2xl ${SIZE_CLASS[size]}`}
+            className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#E6EBE5] bg-white dark:border-[#2A302D] dark:bg-[#191D1B] sm:max-h-[90vh] sm:rounded-2xl ${SIZE_CLASS[size]}`}
           >
             <div className="flex items-start justify-between border-b border-[#E6EBE5] px-4 py-3.5 sm:px-6 sm:py-4">
               <div className="min-w-0 pr-2">
@@ -77,7 +80,7 @@ export const Modal: React.FC<ModalProps> = ({
               </button>
             </div>
 
-            <div className="overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+            <div className="overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">{children}</div>
 
             {footer && (
               <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E6EBE5] bg-[#F7F8F3]/60 px-4 py-3 sm:gap-3 sm:px-6 sm:py-3.5">

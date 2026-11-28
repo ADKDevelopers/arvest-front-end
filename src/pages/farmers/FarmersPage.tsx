@@ -486,9 +486,9 @@ export const FarmersPage: React.FC = () => {
             {supplies.map((item, idx) => (
               <div
                 key={item.id}
-                className="grid grid-cols-1 gap-2.5 rounded-xl border border-[#E6EBE5] bg-white p-3 sm:grid-cols-6"
+                className="grid grid-cols-1 gap-2.5 rounded-xl border border-[#E6EBE5] bg-white p-3 sm:grid-cols-12"
               >
-                <div className="sm:col-span-2">
+                <div className="min-w-0 sm:col-span-4">
                   <label className="mb-1 block text-[11px] font-semibold text-[#718078]">
                     Product Name
                   </label>
@@ -499,7 +499,7 @@ export const FarmersPage: React.FC = () => {
                     className="h-9 w-full rounded-lg border border-[#E6EBE5] px-2.5 text-xs"
                   />
                 </div>
-                <div>
+                <div className="min-w-0 sm:col-span-2">
                   <label className="mb-1 block text-[11px] font-semibold text-[#718078]">
                     Price (₹)
                   </label>
@@ -511,7 +511,7 @@ export const FarmersPage: React.FC = () => {
                     className="h-9 w-full rounded-lg border border-[#E6EBE5] px-2.5 font-mono text-xs"
                   />
                 </div>
-                <div>
+                <div className="min-w-0 sm:col-span-2">
                   <label className="mb-1 block text-[11px] font-semibold text-[#718078]">Unit</label>
                   <SelectionField
                     value={item.unit}
@@ -529,7 +529,7 @@ export const FarmersPage: React.FC = () => {
                     ]}
                   />
                 </div>
-                <div>
+                <div className="min-w-0 sm:col-span-1">
                   <label className="mb-1 block text-[11px] font-semibold text-[#718078]">Qty</label>
                   <NumericInput
                     value={item.supplyQuantity}
@@ -539,8 +539,8 @@ export const FarmersPage: React.FC = () => {
                     className="h-9 w-full rounded-lg border border-[#E6EBE5] px-2.5 font-mono text-xs"
                   />
                 </div>
-                <div className="flex items-end gap-1.5">
-                  <div className="flex-1">
+                <div className="flex min-w-0 items-end gap-1.5 sm:col-span-3">
+                  <div className="min-w-0 flex-1">
                     <label className="mb-1 block text-[11px] font-semibold text-[#718078]">
                       Quality
                     </label>

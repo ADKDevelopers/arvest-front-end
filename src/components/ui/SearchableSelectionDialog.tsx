@@ -4,6 +4,7 @@ import { Check, ChevronDown, Search, WifiOff, X } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
 import { SkeletonSelectionList } from './Skeleton';
 import { useNetwork } from '../../context/NetworkContext';
+import { useScrollLock } from '../../hooks/useScrollLock';
 
 export interface SelectionOption<T extends string = string> {
   value: T;
@@ -63,6 +64,8 @@ export function SearchableSelectionDialog<T extends string = string>({
   const [activeIndex, setActiveIndex] = useState(0);
   const [draftMulti, setDraftMulti] = useState<T[]>(Array.isArray(value) ? value : []);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useScrollLock(open);
 
   useEffect(() => {
     if (open) {
@@ -154,7 +157,7 @@ export function SearchableSelectionDialog<T extends string = string>({
             animate={prefersReduced ? undefined : { opacity: 1, scale: 1, y: 0 }}
             exit={prefersReduced ? undefined : { opacity: 0, scale: 0.96, y: 10 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="neu-surface relative z-10 flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:max-h-[82vh] sm:rounded-2xl"
+            className="relative z-10 flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-[#E6EBE5] bg-white dark:border-[#2A302D] dark:bg-[#191D1B] sm:max-h-[82vh] sm:rounded-2xl"
           >
             {/* Header */}
             <div className="flex items-start justify-between border-b border-[#E6EBE5] px-5 py-4">
@@ -200,7 +203,7 @@ export function SearchableSelectionDialog<T extends string = string>({
             </div>
 
             {/* Options List */}
-            <div className="flex-1 overflow-y-auto p-3" role="listbox" aria-multiselectable={multiple}>
+            <div className="flex-1 overflow-y-auto overscroll-contain p-3" role="listbox" aria-multiselectable={multiple}>
               {loading ? (
                 <SkeletonSelectionList rows={5} />
               ) : filteredOptions.length === 0 ? (

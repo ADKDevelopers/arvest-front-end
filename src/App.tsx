@@ -1,11 +1,10 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { NetworkProvider } from './context/NetworkContext';
 import { ToastContainer } from './components/ui/ToastContainer';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
-import { LoadingSkeleton } from './components/ui/Common';
 import { ProtectedRoute } from './components/auth/RouteGuards';
 import { AppLayout } from './components/layout/AppLayout';
 import {
@@ -75,8 +74,6 @@ const SettingsPage = lazy(() =>
   import('./pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
 
-const PageFallback = () => <LoadingSkeleton rows={6} />;
-
 export function App() {
   return (
     <ErrorBoundary>
@@ -84,7 +81,6 @@ export function App() {
         <NetworkProvider>
           <AppProvider>
             <BrowserRouter>
-            <Suspense fallback={<PageFallback />}>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -195,9 +191,8 @@ export function App() {
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
-            </Suspense>
-            <ToastContainer />
-          </BrowserRouter>
+              <ToastContainer />
+            </BrowserRouter>
         </AppProvider>
         </NetworkProvider>
       </ThemeProvider>
