@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ArvestCart — Complete Commands & Device Setup Guide</title>
+    <style>
+      :root {
+        --primary: #174d35;
+        --secondary: #2e8b57;
+        --accent: #b7e66b;
+        --bg: #f7f8f3;
+        --surface: #ffffff;
+        --text: #17251d;
+        --muted: #718078;
+        --border: #e6ebe5;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 32px 20px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.55;
+      }
+      .container {
+        max-width: 820px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 32px;
+        box-shadow: 0 6px 24px rgba(23, 37, 29, 0.06);
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        border-bottom: 2px solid var(--border);
+        padding-bottom: 18px;
+        margin-bottom: 24px;
+      }
+      .title {
+        margin: 0;
+        font-size: 22px;
+        color: var(--primary);
+      }
+      .subtitle {
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .print-btn {
+        background: var(--primary);
+        color: #fff;
+        border: none;
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      h2 {
+        font-size: 15px;
+        color: var(--primary);
+        margin: 22px 0 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      pre {
+        background: #141816;
+        color: #ecefed;
+        padding: 12px 16px;
+        border-radius: 10px;
+        overflow-x: auto;
+        font-size: 13px;
+        margin: 8px 0 12px;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      ul {
+        margin: 6px 0 12px 18px;
+        font-size: 13.5px;
+      }
+      .note {
+        background: #f7f8f3;
+        border-left: 4px solid var(--secondary);
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        margin: 10px 0;
+      }
+      @media print {
+        body { background: #fff; padding: 0; }
+        .container { box-shadow: none; border: none; padding: 0; }
+        .print-btn { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <div>
+          <h1 class="title">ArvestCart — Commands &amp; Device Setup Guide</h1>
+          <p class="subtitle">Project Path: <code>/Users/deepak/ArvestCart</code></p>
+        </div>
+        <button class="print-btn" onclick="window.print()">Save as PDF</button>
+      </div>
+
+      <h2>1. First-Time Setup &amp; Environment Check</h2>
+      <pre><code>cd /Users/deepak/ArvestCart
+node -v &amp;&amp; npm -v
+npm install</code></pre>
+
+      <h2>2. Run Locally on Mac</h2>
+      <pre><code>cd /Users/deepak/ArvestCart
+npm run dev</code></pre>
+      <ul>
+        <li>Open in browser: <code>http://localhost:5173</code></li>
+      </ul>
+
+      <h2>3. Run on Tablet, iPad, or Mobile (Same Wi-Fi)</h2>
+      <pre><code>cd /Users/deepak/ArvestCart
+npm run dev -- --host</code></pre>
+      <pre><code># Find your Mac's local Wi-Fi IP address:
+ipconfig getifaddr en0
+# Fallback if en0 is empty:
+ipconfig getifaddr en1</code></pre>
+      <ul>
+        <li>Open on Tablet/Mobile browser (Safari or Chrome): <code>http://&lt;YOUR_MAC_IP&gt;:5173</code></li>
+        <li>Use a custom port if <code>5173</code> is busy: <code>npm run dev -- --host --port 3000</code></li>
+      </ul>
+
+      <h2>4. Production Build &amp; Preview</h2>
+      <pre><code>cd /Users/deepak/ArvestCart
+npm run build
+npm run preview
+# Preview production build on Tablet / Mobile:
+npm run preview -- --host</code></pre>
+
+      <h2>5. Demo Login Credentials</h2>
+      <ul>
+        <li><strong>Admin:</strong> <code>admin@arvestcart.in</code> / <code>arvest123</code> (or click <strong>Demo Admin</strong>)</li>
+        <li><strong>Supervisor:</strong> <code>supervisor@arvestcart.in</code> / <code>arvest123</code> (or click <strong>Demo Supervisor</strong>)</li>
+      </ul>
+
+      <h2>6. Troubleshooting</h2>
+      <pre><code># Check if port 5173 is in use:
+lsof -i :5173
+
+# Kill stuck process on port 5173:
+kill -9 $(lsof -t -i:5173)
+
+# Clear Vite cache if needed:
+cd /Users/deepak/ArvestCart
+rm -rf node_modules/.vite
+npm run dev</code></pre>
+      <div class="note">
+        <strong>macOS Permissions:</strong> Keep the project at <code>/Users/deepak/ArvestCart</code> (outside <code>~/Downloads</code>) to avoid <code>EPERM: uv_cwd</code>. If a Tablet cannot connect, verify both devices share the same Wi-Fi and allow <code>node</code> in <strong>System Settings → Network → Firewall</strong>.
+      </div>
+    </div>
+  </body>
+</html>

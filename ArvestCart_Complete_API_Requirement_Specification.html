@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ArvestCart — Complete API Requirement Specification</title>
+    <style>
+      :root {
+        --primary: #174d35;
+        --secondary: #2e8b57;
+        --accent: #b7e66b;
+        --bg: #f7f8f3;
+        --surface: #ffffff;
+        --text: #17251d;
+        --muted: #718078;
+        --border: #e6ebe5;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 28px 18px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+        font-size: 13px;
+      }
+      .doc {
+        max-width: 980px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 36px 40px;
+        box-shadow: 0 6px 24px rgba(23, 37, 29, 0.06);
+      }
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        border-bottom: 2px solid var(--primary);
+        padding-bottom: 18px;
+        margin-bottom: 22px;
+      }
+      h1 { margin: 0; font-size: 22px; color: var(--primary); }
+      .meta { margin-top: 4px; font-size: 12px; color: var(--muted); }
+      .btn-print {
+        background: var(--primary);
+        color: #fff;
+        border: none;
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      h2 {
+        font-size: 15px;
+        color: var(--primary);
+        margin: 26px 0 10px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid var(--border);
+      }
+      h3 { font-size: 13.5px; color: var(--secondary); margin: 16px 0 6px; }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 10px 0 18px;
+        font-size: 12px;
+      }
+      th, td {
+        border: 1px solid var(--border);
+        padding: 7px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #f2f5ef;
+        color: var(--primary);
+        font-weight: 700;
+        font-size: 11px;
+        text-transform: uppercase;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        background: #f4f6f1;
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 11.5px;
+      }
+      pre {
+        background: #141816;
+        color: #ecefed;
+        padding: 12px 14px;
+        border-radius: 10px;
+        overflow-x: auto;
+        font-size: 11.5px;
+      }
+      pre code { background: transparent; padding: 0; color: inherit; }
+      .toc {
+        background: #f7f8f3;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 22px;
+      }
+      .toc ul { margin: 6px 0 0 18px; columns: 2; }
+      @page {
+        size: A4;
+        margin: 14mm;
+      }
+      @media print {
+        body { background: #fff; padding: 0; }
+        .doc { box-shadow: none; border: none; padding: 0; max-width: 100%; }
+        .btn-print { display: none; }
+        h2 { page-break-after: avoid; }
+        tr { page-break-inside: avoid; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="doc">
+      <div class="topbar">
+        <div>
+          <h1>ArvestCart — Complete API Requirement Specification</h1>
+          <div class="meta">
+            Scope: Admin &amp; Supervisor Web Application &bull; Project: <code>/Users/deepak/ArvestCart</code> &bull; Version 1.0
+          </div>
+        </div>
+        <button class="btn-print" onclick="window.print()">Save as PDF</button>
+      </div>
+
+      <div class="toc">
+        <strong>Table of Contents</strong>
+        <ul>
+          <li>1. Executive Summary &amp; API Counts</li>
+          <li>2. Existing Architecture &amp; Gap Analysis</li>
+          <li>3. Complete API Endpoint Inventory (59 APIs)</li>
+          <li>4. Searchable Selection &amp; File Upload APIs</li>
+          <li>5. Database Entities &amp; Relationships</li>
+          <li>6. Transactional Business Logic &amp; Security</li>
+          <li>7. 3-Phase Development Roadmap</li>
+        </ul>
+      </div>
+
+      <h2>1. Executive Summary &amp; API Count Breakdown</h2>
+      <p>
+        Codebase inspection of <code>/Users/deepak/ArvestCart</code> confirms that all 18 routes currently operate on in-memory mock data (<code>src/data/mockData.ts</code>, <code>src/data/dispatchMockData.ts</code>) and React Context (<code>src/context/AppContext.tsx</code>) with zero live backend APIs. Productionizing the Admin and Supervisor portal requires <strong>59 unique REST API endpoints</strong> and <strong>4 external third-party integrations</strong> (Object Storage, Push/SMS Gateway, Email/SMTP, Payment/Refund Gateway).
+      </p>
+      <table>
+        <thead>
+          <tr><th>Category</th><th style="text-align:right">API Count</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Total unique endpoints</strong></td><td style="text-align:right"><strong>59</strong></td></tr>
+          <tr><td>Shared Admin / Supervisor (RBAC-scoped)</td><td style="text-align:right">26</td></tr>
+          <tr><td>Admin-only</td><td style="text-align:right">33</td></tr>
+          <tr><td>Supervisor-only</td><td style="text-align:right">0</td></tr>
+          <tr><td>Existing live endpoints</td><td style="text-align:right">0</td></tr>
+          <tr><td>Missing endpoints (to develop)</td><td style="text-align:right">59</td></tr>
+          <tr><td>External third-party integrations</td><td style="text-align:right">4</td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. Complete API Endpoint Inventory (59 Unique Endpoints)</h2>
+
+      <h3>2.1 Authentication &amp; Security (7)</h3>
+      <table>
+        <thead><tr><th>ID</th><th>Method &amp; Endpoint</th><th>Purpose</th><th>Access</th><th>Priority</th></tr></thead>
+        <tbody>
+          <tr><td>AUTH-01</td><td><code>POST /api/v1/auth/login</code></td><td>Email/password login, issue JWT access &amp; refresh tokens</td><td>Shared</td><td>Critical</td></tr>
+          <tr><td>AUTH-02</td><td><code>POST /api/v1/auth/logout</code></td><td>Revoke refresh token / session</td><td>Shared</td><td>Critical</td></tr>
+          <tr><td>AUTH-03</td><td><code>POST /api/v1/auth/refresh</code></td><td>Rotate expired access token</td><td>Shared</td><td>Critical</td></tr>
+          <tr><td>AUTH-04</td><td><code>GET /api/v1/auth/me</code></td><td>Validate active session &amp; return user profile/role</td><td>Shared</td><td>Critical</td></tr>
+          <tr><td>AUTH-05</td><td><code>POST /api/v1/auth/forgot-password</code></td><td>Send reset token via email</td><td>Shared</td><td>High</td></tr>
+          <tr><td>AUTH-06</td><td><code>POST /api/v1/auth/reset-password</code></td><td>Reset password using valid token</td><td>Shared</td><td>High</td></tr>
+          <tr><td>AUTH-07</td><td><code>POST /api/v1/auth/change-password</code></td><td>Authenticated password update (Settings → Security)</td><td>Shared</td><td>Medium</td></tr>
+        </tbody>
+      </table>
+
+      <h3>2.2 Dashboard, Customers &amp; Vendors (8)</h3>
+      <table>
+        <thead><tr><th>ID</th><th>Method &amp; Endpoint</th><th>Purpose</th><th>Access</th><th>Priority</th></tr></thead>
+        <tbody>
+          <tr><td>DASH-01</td><td><code>GET /api/v1/dashboard/summary</code></td><td>Role-scoped KPIs, alerts, fleet &amp; recent activity</td><td>Shared</td><td>Critical</td></tr>
+          <tr><td>DASH-02</td><td><code>GET /api/v1/dashboard/revenue-analytics</code></td><td>Daily/weekly/monthly/yearly &amp; custom range series</td><td>Admin</td><td>High</td></tr>
+          <tr><td>CUST-01</td><td><code>GET /api/v1/customers</code></td><td>Paginated customer list with search</td><td>Admin</td><td>High</td></tr>
+          <tr><td>CUST-02</td><td><code>GET /api/v1/customers/:id</code></td><td>Customer profile, saved addresses, referrals &amp; orders</td><td>Admin</td><td>High</td></tr>
+          <tr><td>VEND-01</td><td><code>GET /api/v1/vendors</code></td><td>Paginated vendor list + search + date filter + lookup</td><td>Shared</td><td>Critical</td></tr>
+          <tr><td>VEND-02</td><td><code>GET /api/v1/vendors/:id</code></td><td>Vendor profile, supplied products, grades &amp; payouts</td><td>Admin</td><td>High</td></tr>
+          <tr><td>VEND-03</td><td><code>POST /api/v1/vendors</code></td><td>Create vendor with multi-product supply &amp; grades</td><td>Admin</td><td>High</td></tr>
+          <tr><td>VEND-04</td><td><code>PATCH /api/v1/vendors/:id</code></td><td>Update vendor details or Active/Inactive status</td><td>Admin</td><td>High</td></tr>
+        </tbody>
+      </table>
+
+      <h3>2.3 Delivery Partners, Orders &amp; Dispatch Center (12)</h3>
+      <table>
+        <thead><tr><th>ID</th><th>Method &amp; Endpoint</th><th>Purpose</th><th>Access</th><th>Priority</th></tr></thead>
+        <tbody>
+          <tr><td>DLV-01</td><td><code>GET /api/v1/delivery-partners</code></td><td>List partners with approval, availability &amp; search</td><td>Admin</td><td>Critical</td></tr>
+          <tr><td>DLV-02</td><td><code>GET /api/v1/delivery-partners/:id</code></td><td>Partner profile, KYC docs, performance &amp; earnings</td><td>Admin</td><td>High</td></tr>
+          <tr><td>DLV-03</td><td><code>POST /api/v1/delivery-partners</code></td><td>Create partner with photo, DL, RC, Aadhaar &amp; vehicle proof</td><td>Admin</td><td>High</td></tr>
+          <tr><td>DLV-04</td><td><code>PATCH /api/v1/delivery-partners/:id/approval</code></td><td>Approve, Reject (with reason), or Suspend + notify</td><td>Admin</td><td>Critical</td></tr>
+          <tr><td>DLV-05</td><td><code>PATCH /api/v1/delivery-partners/:id/availability</code></td><td>Set Available / Busy / Offline</td><td>Admin</td><td>High</td></tr>
+          <tr><td>ORD-01</td><td><code>GET /api/v1/orders</code></td><td>Paginated orders with status, payment, partner, date &amp; sort</td><td>Admin</td><td>Critical</td></tr>
+          <tr><td>ORD-02</td><td><code>GET /api/v1/orders/:id</code></td><td>Order items, totals, customer, delivery &amp; timeline</td><td>Admin</td><td>Critical</td></tr>
+          <tr><td>ORD-03</td><td><code>PATCH /api/v1/orders/:id/status</code></td><td>Transition order status (Confirm, Pack, Deliver, Cancel, Refund)</td><td>Admin</td><td>Critical</td></tr>
+          <tr><td>ORD-04</td><td><code>POST /api/v1/orders/:id/assign-partner</code></td><td>Transactional assign/reassign delivery partner + notify</td><td>Admin</td><td>Critical</td></tr>
+          <tr><td>ORD-05</td><td><code>GET /api/v1/orders/export</code></td><td>Stream filtered orders CSV</td><td>Admin</td><td>Medium</td></tr>
+          <tr><td>DISP-01</td><td><code>GET /api/v1/dispatch/queue</code></td><td>Unassigned/ready/confirmed/assigned orders + summary KPIs</td><td>Admin</td><td>Critical</td></tr>
+          <tr><td>DISP-02</td><td><code>GET /api/v1/dispatch/activities</code></td><td>Assignment &amp; reassignment audit timeline</td><td>Admin</td><td>High</td></tr>
+        </tbody>
+      </table>
+
+      <h3>2.4 Products, Categories, Inventory &amp; Pricing (11)</h3>
+      <table>
+        <thead><tr><th>ID</th><th>Method &amp; Endpoint</th><th>Purpose</th><th>Access</th><th>Priority</th></tr></thead>
+        <tbody>
+          <tr><td>PRD-01</td><td><code>GET /api/v1/products</code></td><td>List/search products with category, vendor, stock &amp; sort</td><td>Shared</td><td>Critical</td></tr>
+          <tr><td>PRD-02</td><td><code>GET /api/v1/products/:id</code></td><td>Product details, margin, sales &amp; app visibility</td><td>Shared</td><td>High</td></tr>
+          <tr><td>PRD-03</td><td><code>POST /api/v1/products</code></td><td>Create product (Draft or Active)</td><td>Shared</td><td>Critical</td></tr>
+          <tr><td>PRD-04</td><td><code>PATCH /api/v1/products/:id</code></td><td>Update product or toggle availability/featured/app visibility</td><td>Shared</td><td>Critical</td></tr>
+          <tr><td>CAT-01</td><td><code>GET /api/v1/categories</code></td><td>Ordered categories list</td><td>Shared</td><td>High</td></tr>
+          <tr><td>CAT-02</td><td><code>POST /api/v1/categories</code></td><td>Create category</td><td>Shared</td><td>Medium</td></tr>
+          <tr><td>CAT-03</td><td><code>PATCH /api/v1/categories/:id</code></td><td>Edit category, visibility or sort order</td><td>Shared</td><td>Medium</td></tr>
+          <tr><td>INV-01</td><td><code>GET /api/v1/inventory</code></td><td>Inventory KPIs, low-stock alerts &amp; stock table</td><td>Shared</td><td>Critical</td></tr>
+          <tr><td>INV-02</td><td><code>POST /api/v1/inventory/adjustments</code></td><td>Transactional stock adjustment (Kg/Grams/Packet) + movement log</td><td>Shared</td><td>Critical</td></tr>
+          <tr><td>INV-03</td><td><code>GET /api/v1/inventory/movements</code></td><td>Filterable Inventory Movement History drawer</td><td>Shared</td><td>High</td></tr>
+          <tr><td>PRC-01</td><td><code>PATCH /api/v1/products/:id/pricing</code></td><td>Update selling price &amp; MRP with margin check &amp; audit</td><td>Shared</td><td>High</td></tr>
+        </tbody>
+      </table>
+
+      <h3>2.5 Offers, Returns, Notifications, Reports, Settings &amp; Uploads (21)</h3>
+      <table>
+        <thead><tr><th>ID</th><th>Method &amp; Endpoint</th><th>Purpose</th><th>Access</th><th>Priority</th></tr></thead>
+        <tbody>
+          <tr><td>OFR-01..04</td><td><code>GET/POST/PATCH/DELETE /api/v1/offers(/:id)</code></td><td>Full promo offer lifecycle &amp; active toggle (4 endpoints)</td><td>Admin</td><td>Medium</td></tr>
+          <tr><td>RET-01..03</td><td><code>GET /api/v1/returns(/:id)</code>, <code>PATCH .../status</code></td><td>List, inspect photos &amp; approve/reject/refund returns (3 endpoints)</td><td>Admin</td><td>High</td></tr>
+          <tr><td>NTF-01..03</td><td><code>GET /api/v1/notifications</code>, <code>PATCH .../read(-all)</code></td><td>Header bell &amp; Notification Center read state (3 endpoints)</td><td>Shared</td><td>Medium</td></tr>
+          <tr><td>NTF-04</td><td><code>POST /api/v1/notifications/broadcast</code></td><td>Send push announcement to Customer App</td><td>Admin</td><td>Medium</td></tr>
+          <tr><td>ACT-01</td><td><code>GET /api/v1/activity-logs</code></td><td>System-wide admin/supervisor audit trail</td><td>Admin</td><td>Low</td></tr>
+          <tr><td>RPT-01..02</td><td><code>GET /api/v1/reports(/export)</code></td><td>Role-scoped analytics &amp; CSV export (2 endpoints)</td><td>Shared</td><td>Medium</td></tr>
+          <tr><td>SET-01..02</td><td><code>GET/PATCH /api/v1/settings</code></td><td>Business, delivery, payment &amp; alert settings (2 endpoints)</td><td>Admin</td><td>Medium</td></tr>
+          <tr><td>USR-01..03</td><td><code>GET/POST /api/v1/staff-users</code>, <code>PATCH .../status</code></td><td>Manage Admin &amp; Supervisor accounts (3 endpoints)</td><td>Admin</td><td>Medium</td></tr>
+          <tr><td>FILE-01</td><td><code>POST /api/v1/uploads</code></td><td>Multipart upload (5 MB max; images/PDF/DOC/DOCX)</td><td>Shared</td><td>Critical</td></tr>
+          <tr><td>FILE-02</td><td><code>GET /api/v1/documents/:id/signed-url</code></td><td>Short-lived signed URL for private KYC docs (Aadhaar/DL/RC)</td><td>Admin</td><td>Critical</td></tr>
+        </tbody>
+      </table>
+
+      <h2>3. Searchable Selection Dialog &amp; File Upload Strategy</h2>
+      <p>
+        All <code>SelectionField</code> dialogs reuse existing paginated resource endpoints with <code>?search=&amp;page=1&amp;limit=20</code> (debounced 250–300 ms) rather than creating duplicate lookup endpoints. Static enums (Units, Quality Grades, Order Statuses, Discount Types) remain frontend constants.
+      </p>
+      <p>
+        Sensitive KYC documents (Aadhaar, Driving License, RC, Vehicle Proof) uploaded via <code>POST /api/v1/uploads</code> must be stored in a <strong>private encrypted bucket</strong> and served exclusively to Admins via short-lived signed URLs from <code>GET /api/v1/documents/:id/signed-url</code>.
+      </p>
+
+      <h2>4. Transactional Business Logic &amp; Security</h2>
+      <ul>
+        <li><strong>Transactional Operations:</strong> Stock adjustment (<code>INV-02</code>), Partner assignment/reassignment (<code>ORD-04</code>), Order status &amp; payment/refund updates (<code>ORD-03</code>, <code>RET-03</code>), and Vendor creation with multi-product supplies (<code>VEND-03</code>) must execute inside ACID database transactions.</li>
+        <li><strong>Security Controls:</strong> JWT + HttpOnly refresh cookies, server-side RBAC middleware enforcing <code>admin</code> vs <code>supervisor</code> scopes, Zod/schema request validation, rate limiting on auth &amp; upload endpoints, masked Aadhaar/bank display, and immutable <code>activity_logs</code>.</li>
+      </ul>
+
+      <h2>5. 3-Phase Development Roadmap</h2>
+      <ul>
+        <li><strong>Phase 1 — Core Foundation (21 APIs):</strong> Auth (7), Uploads (2), Categories (3), Vendors (4), Products (4), Dashboard Summary (1).</li>
+        <li><strong>Phase 2 — Operational Workflows (21 APIs):</strong> Orders (5), Dispatch (2), Delivery Partners (5), Inventory (3), Pricing (1), Customers (2), Returns (3).</li>
+        <li><strong>Phase 3 — Growth, Intelligence &amp; Config (17 APIs):</strong> Offers (4), Notifications &amp; Audit (5), Reports &amp; Revenue Analytics (3), Settings &amp; Staff Users (5).</li>
+      </ul>
+    </div>
+  </body>
+</html>

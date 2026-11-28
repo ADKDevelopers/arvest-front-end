@@ -1,0 +1,303 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --ac-canvas: #F7F8F3;
+  --ac-surface: #FFFFFF;
+  --ac-subtle: #F7F8F3;
+  --ac-elevated: #EFF2EB;
+  --ac-inset: #F2F4ED;
+  --ac-text-primary: #17251D;
+  --ac-text-secondary: #718078;
+  --ac-border: #E6EBE5;
+  --ac-brand-primary: #174D35;
+  --ac-brand-secondary: #2E8B57;
+  --ac-brand-accent: #B7E66B;
+  --ac-brand-text: #174D35;
+
+  /* Fluid Responsive Layout Tokens */
+  --page-padding: clamp(12px, 2vw, 32px);
+  --section-gap: clamp(14px, 1.5vw, 24px);
+  --heading-size: clamp(1.25rem, 1.8vw, 1.65rem);
+  --container-max: min(100%, 1680px);
+
+  /* Subtle Neumorphic Shadow Tokens (Light) */
+  --neu-raised: -3px -3px 8px rgba(255, 255, 255, 0.72), 3px 3px 9px rgba(23, 37, 29, 0.045);
+  --neu-elevated: -4px -4px 10px rgba(255, 255, 255, 0.8), 5px 5px 14px rgba(23, 37, 29, 0.065);
+  --neu-inset: inset 2px 2px 5px rgba(23, 37, 29, 0.045), inset -2px -2px 5px rgba(255, 255, 255, 0.78);
+  --neu-pressed: inset 2px 2px 4px rgba(23, 37, 29, 0.08);
+
+  /* Skeleton Shimmer Tokens (Light) */
+  --skeleton-base: #EAEFE8;
+  --skeleton-highlight: #F6F8F4;
+}
+
+html.dark {
+  color-scheme: dark;
+  --ac-canvas: #121514;
+  --ac-surface: #191D1B;
+  --ac-subtle: #202523;
+  --ac-elevated: #252B28;
+  --ac-inset: #141816;
+  --ac-text-primary: #ECEFED;
+  --ac-text-secondary: #98A29D;
+  --ac-border: #2A302D;
+  --ac-brand-primary: #174D35;
+  --ac-brand-secondary: #2E8B57;
+  --ac-brand-accent: #B7E66B;
+  --ac-brand-text: #4CAF7D;
+
+  /* Subtle Neumorphic Shadow Tokens (Dark) */
+  --neu-raised: -2px -2px 6px rgba(255, 255, 255, 0.02), 4px 4px 12px rgba(0, 0, 0, 0.36);
+  --neu-elevated: -3px -3px 8px rgba(255, 255, 255, 0.025), 6px 6px 18px rgba(0, 0, 0, 0.48);
+  --neu-inset: inset 2px 2px 5px rgba(0, 0, 0, 0.45), inset -2px -2px 4px rgba(255, 255, 255, 0.02);
+  --neu-pressed: inset 2px 2px 5px rgba(0, 0, 0, 0.55);
+
+  /* Skeleton Shimmer Tokens (Dark) */
+  --skeleton-base: #222825;
+  --skeleton-highlight: #2D3531;
+}
+
+@theme {
+  --color-primary: #174D35;
+  --color-primary-hover: #123D2A;
+  --color-secondary: #2E8B57;
+  --color-accent: #B7E66B;
+  --color-background: var(--ac-canvas);
+  --color-surface: var(--ac-surface);
+  --color-text-primary: var(--ac-text-primary);
+  --color-text-secondary: var(--ac-text-secondary);
+  --color-border: var(--ac-border);
+  --color-danger: #D94C4C;
+  --color-warning: #E7A83E;
+
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans", "DM Sans", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--ac-canvas);
+    color: var(--ac-text-primary);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Neo-neumorphic ArvestCart surfaces (token-driven for Light & Dark parity) */
+.neu-surface {
+  background-color: var(--ac-surface);
+  border: 1px solid var(--ac-border);
+  box-shadow: var(--neu-raised);
+  transition: box-shadow 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.neu-surface-soft {
+  background-color: var(--ac-subtle);
+  border: 1px solid var(--ac-border);
+  box-shadow: var(--neu-raised);
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.neu-inset {
+  background-color: var(--ac-inset);
+  border: 1px solid var(--ac-border);
+  box-shadow: var(--neu-inset);
+  transition: box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+/* Subtle global recessed depth for text/number/date inputs & textareas */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+textarea {
+  box-shadow: var(--neu-inset);
+  transition: box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.neu-btn-primary {
+  background-color: var(--ac-brand-primary);
+  color: #FFFFFF;
+  box-shadow:
+    0 3px 10px rgba(23, 77, 53, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.neu-btn-primary:hover:not(:disabled) {
+  background-color: #123D2A;
+  box-shadow:
+    0 5px 14px rgba(23, 77, 53, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.neu-btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+  box-shadow: var(--neu-pressed);
+}
+
+.neu-btn-secondary {
+  background-color: var(--ac-surface);
+  border: 1px solid var(--ac-border);
+  color: var(--ac-text-primary);
+  box-shadow: var(--neu-raised);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.neu-btn-secondary:hover:not(:disabled) {
+  box-shadow: var(--neu-elevated);
+}
+
+.neu-btn-secondary:active:not(:disabled) {
+  transform: scale(0.985);
+  box-shadow: var(--neu-pressed);
+}
+
+/* Global Select / Dropdown Fix */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23718078' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 0.95rem 0.95rem;
+  padding-right: 2.25rem !important;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+html.dark select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398A29D' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Token mapping for existing Light Theme utility classes in Dark Mode */
+html.dark .bg-white,
+html.dark .bg-white\/90,
+html.dark .bg-white\/95,
+html.dark .bg-white\/70 {
+  background-color: var(--ac-surface);
+}
+
+html.dark .bg-\[\#F7F8F3\],
+html.dark .bg-\[\#F7F8F3\]\/60,
+html.dark .bg-\[\#F7F8F3\]\/70 {
+  background-color: var(--ac-subtle);
+}
+
+html.dark .hover\:bg-\[\#F7F8F3\]:hover,
+html.dark .hover\:bg-\[\#F7F8F3\]\/60:hover,
+html.dark .hover\:bg-\[\#F7F8F3\]\/70:hover {
+  background-color: var(--ac-elevated);
+}
+
+html.dark .text-\[\#17251D\] {
+  color: var(--ac-text-primary);
+}
+
+html.dark .text-\[\#718078\] {
+  color: var(--ac-text-secondary);
+}
+
+html.dark .text-\[\#174D35\] {
+  color: var(--ac-brand-text);
+}
+
+html.dark .border-\[\#E6EBE5\],
+html.dark .divide-\[\#E6EBE5\] > :not(:last-child) {
+  border-color: var(--ac-border);
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: var(--ac-inset);
+  color: var(--ac-text-primary);
+  border-color: var(--ac-border);
+}
+
+html.dark input[type="date"] {
+  color-scheme: dark;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D5DDD4;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #B4C2B2;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #2F3632;
+}
+
+/* Recharts Dark Theme Tooltip & Label Contrast */
+html.dark .recharts-default-tooltip {
+  background-color: var(--ac-surface) !important;
+  border-color: var(--ac-border) !important;
+  color: var(--ac-text-primary) !important;
+  box-shadow: var(--neu-elevated) !important;
+}
+
+html.dark .recharts-tooltip-label,
+html.dark .recharts-tooltip-item,
+html.dark .recharts-tooltip-item-name,
+html.dark .recharts-tooltip-item-value {
+  color: var(--ac-text-primary) !important;
+}
+
+/* Premium Skeleton Shimmer Animation */
+@keyframes arvestcart-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.ac-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--skeleton-base) 25%,
+    var(--skeleton-highlight) 50%,
+    var(--skeleton-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: arvestcart-shimmer 1.65s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-shimmer {
+    animation: none;
+    background: var(--skeleton-base);
+  }
+}
