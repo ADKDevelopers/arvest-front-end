@@ -25,6 +25,9 @@ export interface DispatchOrder {
   assignedPartnerId?: string;
   assignedPartnerName?: string;
   assignedAt?: string;
+  warehouseName?: string;
+  deliveryMethod?: 'Scheduled' | 'Fast';
+  deliverySlotLabel?: string;
 }
 
 export interface DispatchPartner {

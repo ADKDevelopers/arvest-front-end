@@ -224,8 +224,6 @@ export const SettingsPage: React.FC = () => {
             <div className="space-y-3">
               <h2 className="font-display text-base font-bold text-[#17251D]">Payment Gateways</h2>
               {[
-                { key: 'upiEnabled' as const, label: 'UPI (GPay, PhonePe, Paytm)' },
-                { key: 'cardsEnabled' as const, label: 'Credit / Debit Cards' },
                 { key: 'codEnabled' as const, label: 'Cash on Delivery (COD)' },
               ].map((item) => (
                 <label

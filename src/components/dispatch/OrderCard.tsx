@@ -65,6 +65,13 @@ export const OrderCard: React.FC<OrderCardProps> = ({ order, selected, onSelect 
         <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2E8B57]" />
         <span className="line-clamp-1">{order.address}</span>
       </p>
+      {(order.warehouseName || order.deliverySlotLabel) && (
+        <p className="mt-1 text-[11px] font-medium text-[#174D35]">
+          {order.deliveryMethod === 'Fast' ? '⚡ Fast Delivery' : '🗓 Scheduled'}
+          {order.deliverySlotLabel ? ` • ${order.deliverySlotLabel}` : ''}
+          {order.warehouseName ? ` • ${order.warehouseName}` : ''}
+        </p>
+      )}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6EBE5]/80 pt-2.5 text-[11px] text-[#718078]">
         <span className="inline-flex items-center gap-1 font-medium text-[#17251D]">

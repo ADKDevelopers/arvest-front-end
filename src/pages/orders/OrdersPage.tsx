@@ -266,7 +266,14 @@ export const OrdersPage: React.FC = () => {
                       <p className="text-[11px] text-[#718078]">{order.locationArea}</p>
                     </td>
                     <td className="px-4 py-3.5 text-xs text-[#718078]">
-                      {formatDateTime(order.orderDate)}
+                      <p>{formatDateTime(order.orderDate)}</p>
+                      {(order.deliveryMethod || order.deliverySlotLabel || order.warehouseName) && (
+                        <p className="mt-0.5 text-[11px] font-medium text-[#174D35]">
+                          {order.deliveryMethod === 'Fast' ? '⚡ Fast' : '🗓 Scheduled'}
+                          {order.deliverySlotLabel ? ` • ${order.deliverySlotLabel}` : ''}
+                          {order.warehouseName ? ` • ${order.warehouseName}` : ''}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3.5 text-xs text-[#17251D]">
                       {order.items.length} items

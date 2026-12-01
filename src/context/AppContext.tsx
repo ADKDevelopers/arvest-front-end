@@ -7,8 +7,12 @@ import {
   AuthUser,
   Category,
   Customer,
+  DeliveryMethod,
   DeliveryPartner,
+  DeliverySlot,
+  DeliverySlotInput,
   Farmer,
+  FastDeliveryConfig,
   InventoryHistoryEntry,
   Offer,
   Order,
@@ -16,14 +20,21 @@ import {
   Product,
   ReturnRequest,
   ReturnStatus,
+  ServiceabilityResult,
+  SlotReservation,
   UserRole,
+  Warehouse,
+  WarehouseInput,
+  Weekday,
 } from '../types';
 import {
   INITIAL_ACTIVITY_LOGS,
   INITIAL_CATEGORIES,
   INITIAL_CUSTOMERS,
   INITIAL_DELIVERY_PARTNERS,
+  INITIAL_DELIVERY_SLOTS,
   INITIAL_FARMERS,
+  INITIAL_FAST_DELIVERY_CONFIG,
   INITIAL_INVENTORY_HISTORY,
   INITIAL_NOTIFICATIONS,
   INITIAL_OFFERS,
@@ -31,10 +42,23 @@ import {
   INITIAL_PRODUCTS,
   INITIAL_RETURNS,
   INITIAL_SETTINGS,
+  INITIAL_SLOT_RESERVATIONS,
+  INITIAL_WAREHOUSES,
   MOCK_USERS,
 } from '../data/mockData';
 import { computeStockAdjustment } from '../domain/inventory';
 import { advanceOrderTimeline, advanceReturnTimeline } from '../domain/orders';
+import {
+  checkAddressServiceability,
+  validateCoordinates,
+  validateRadiusKm,
+} from '../domain/warehouses';
+import {
+  checkFastDeliveryEligibility,
+  formatTime12h,
+  getSlotsAvailabilityForDate,
+  validateSlotInput,
+} from '../domain/scheduling';
 
 export interface ToastItem {
   id: string;
@@ -58,6 +82,10 @@ interface AppContextValue {
   notifications: AppNotification[];
   activityLogs: ActivityLog[];
   settings: AppSettings;
+  warehouses: Warehouse[];
+  deliverySlots: DeliverySlot[];
+  slotReservations: SlotReservation[];
+  fastDeliveryConfig: FastDeliveryConfig;
   toasts: ToastItem[];
 
   showToast: (toast: Omit<ToastItem, 'id'>) => void;
@@ -107,6 +135,38 @@ interface AppContextValue {
   updateSettings: (updates: Partial<AppSettings>) => void;
   addStaffUser: (user: Omit<AuthUser, 'id' | 'lastLogin'>) => void;
   toggleStaffUserStatus: (id: string) => void;
+
+  addWarehouse: (input: WarehouseInput) => { ok: boolean; error?: string; warehouse?: Warehouse };
+  updateWarehouse: (id: string, updates: Partial<WarehouseInput>) => { ok: boolean; error?: string };
+  toggleWarehouseStatus: (id: string) => void;
+  updateWarehouseRadius: (id: string, radiusKm: number) => { ok: boolean; error?: string };
+  deleteWarehouse: (id: string) => void;
+  checkServiceability: (lat: number, lng: number) => ServiceabilityResult;
+
+  addDeliverySlot: (input: DeliverySlotInput) => { ok: boolean; error?: string; slot?: DeliverySlot };
+  updateDeliverySlot: (id: string, updates: Partial<DeliverySlotInput>) => { ok: boolean; error?: string };
+  toggleDeliverySlotStatus: (id: string) => void;
+  copyDayScheduleToDays: (warehouseId: string, sourceDay: Weekday, targetDays: Weekday[]) => void;
+  updateFastDeliveryConfig: (updates: Partial<FastDeliveryConfig>) => { ok: boolean; error?: string };
+  reserveDeliverySlot: (params: {
+    warehouseId: string;
+    deliverySlotId: string;
+    deliveryDate: string;
+    orderId: string;
+  }) => { ok: boolean; error?: string; reservation?: SlotReservation };
+  releaseSlotReservation: (reservationIdOrOrderId: string) => void;
+  placeCustomerOrderWithSchedule: (params: {
+    customerName: string;
+    customerPhone: string;
+    deliveryAddress: string;
+    locationArea: string;
+    customerLat: number;
+    customerLng: number;
+    orderAmount: number;
+    deliveryMethod: DeliveryMethod;
+    deliveryDate?: string;
+    deliverySlotId?: string;
+  }) => { ok: boolean; error?: string; order?: Order };
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -137,6 +197,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [notifications, setNotifications] = useState<AppNotification[]>(INITIAL_NOTIFICATIONS);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(INITIAL_ACTIVITY_LOGS);
   const [settings, setSettings] = useState<AppSettings>(INITIAL_SETTINGS);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(INITIAL_WAREHOUSES);
+  const [deliverySlots, setDeliverySlots] = useState<DeliverySlot[]>(INITIAL_DELIVERY_SLOTS);
+  const [slotReservations, setSlotReservations] = useState<SlotReservation[]>(INITIAL_SLOT_RESERVATIONS);
+  const [fastDeliveryConfig, setFastDeliveryConfig] = useState<FastDeliveryConfig>(
+    INITIAL_FAST_DELIVERY_CONFIG
+  );
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const dismissToast = useCallback((id: string) => {
@@ -567,6 +633,433 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast({ title: 'Staff account status updated', variant: 'info' });
   };
 
+  const addWarehouse = (
+    input: WarehouseInput
+  ): { ok: boolean; error?: string; warehouse?: Warehouse } => {
+    const normalizedCode = input.warehouseCode.trim().toUpperCase();
+    if (warehouses.some((w) => w.warehouseCode.toUpperCase() === normalizedCode)) {
+      return { ok: false, error: `Warehouse code "${normalizedCode}" already exists.` };
+    }
+    const coordErr = validateCoordinates(input.latitude, input.longitude);
+    if (coordErr) return { ok: false, error: coordErr };
+    const radErr = validateRadiusKm(input.deliveryRadiusKm);
+    if (radErr) return { ok: false, error: radErr };
+
+    const now = new Date().toISOString();
+    const created: Warehouse = {
+      ...input,
+      warehouseCode: normalizedCode,
+      id: `WH-${String(warehouses.length + 1).padStart(3, '0')}-${Date.now().toString().slice(-3)}`,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setWarehouses((prev) => [created, ...prev]);
+    setActivityLogs((prev) => [
+      {
+        id: `ACT-${Date.now()}`,
+        type: 'admin',
+        title: `Added warehouse ${created.warehouseName}`,
+        description: `${created.warehouseCode} • ${created.city} (${created.deliveryRadiusKm} km radius)`,
+        actor: currentUser?.name || 'Admin',
+        timestamp: 'Just now',
+      },
+      ...prev,
+    ]);
+    showToast({
+      title: `Warehouse "${created.warehouseName}" created`,
+      description: `${created.deliveryRadiusKm} km service radius configured`,
+      variant: 'success',
+    });
+    return { ok: true, warehouse: created };
+  };
+
+  const updateWarehouse = (
+    id: string,
+    updates: Partial<WarehouseInput>
+  ): { ok: boolean; error?: string } => {
+    const existing = warehouses.find((w) => w.id === id);
+    if (!existing) return { ok: false, error: 'Warehouse not found.' };
+
+    const nextCode = (updates.warehouseCode ?? existing.warehouseCode).trim().toUpperCase();
+    if (
+      warehouses.some((w) => w.id !== id && w.warehouseCode.toUpperCase() === nextCode)
+    ) {
+      return { ok: false, error: `Warehouse code "${nextCode}" already exists.` };
+    }
+
+    const nextLat = updates.latitude ?? existing.latitude;
+    const nextLng = updates.longitude ?? existing.longitude;
+    const coordErr = validateCoordinates(nextLat, nextLng);
+    if (coordErr) return { ok: false, error: coordErr };
+
+    const nextRadius = updates.deliveryRadiusKm ?? existing.deliveryRadiusKm;
+    const radErr = validateRadiusKm(nextRadius);
+    if (radErr) return { ok: false, error: radErr };
+
+    const now = new Date().toISOString();
+    setWarehouses((prev) =>
+      prev.map((w) =>
+        w.id === id
+          ? {
+              ...w,
+              ...updates,
+              warehouseCode: nextCode,
+              updatedAt: now,
+            }
+          : w
+      )
+    );
+    showToast({
+      title: 'Warehouse updated',
+      description: `${updates.warehouseName ?? existing.warehouseName} saved`,
+      variant: 'success',
+    });
+    return { ok: true };
+  };
+
+  const toggleWarehouseStatus = (id: string) => {
+    const target = warehouses.find((w) => w.id === id);
+    if (!target) return;
+    const nextStatus = target.status === 'Active' ? 'Inactive' : 'Active';
+    setWarehouses((prev) =>
+      prev.map((w) =>
+        w.id === id ? { ...w, status: nextStatus, updatedAt: new Date().toISOString() } : w
+      )
+    );
+    showToast({
+      title: `${target.warehouseName} marked ${nextStatus}`,
+      description:
+        nextStatus === 'Inactive'
+          ? 'Excluded from customer serviceability checks'
+          : 'Now eligible for customer orders within radius',
+      variant: nextStatus === 'Active' ? 'success' : 'warning',
+    });
+  };
+
+  const updateWarehouseRadius = (
+    id: string,
+    radiusKm: number
+  ): { ok: boolean; error?: string } => {
+    const radErr = validateRadiusKm(radiusKm);
+    if (radErr) return { ok: false, error: radErr };
+
+    setWarehouses((prev) =>
+      prev.map((w) =>
+        w.id === id
+          ? { ...w, deliveryRadiusKm: radiusKm, updatedAt: new Date().toISOString() }
+          : w
+      )
+    );
+    showToast({
+      title: 'Delivery radius updated',
+      description: `Service coverage updated to ${radiusKm} km`,
+      variant: 'success',
+    });
+    return { ok: true };
+  };
+
+  const deleteWarehouse = (id: string) => {
+    const target = warehouses.find((w) => w.id === id);
+    if (!target) return;
+    setWarehouses((prev) => prev.filter((w) => w.id !== id));
+    showToast({
+      title: `Removed warehouse "${target.warehouseName}"`,
+      variant: 'info',
+    });
+  };
+
+  const checkServiceability = useCallback(
+    (lat: number, lng: number) => checkAddressServiceability(lat, lng, warehouses),
+    [warehouses]
+  );
+
+  const addDeliverySlot = (
+    input: DeliverySlotInput
+  ): { ok: boolean; error?: string; slot?: DeliverySlot } => {
+    const err = validateSlotInput(input, deliverySlots);
+    if (err) return { ok: false, error: err };
+
+    const now = new Date().toISOString();
+    const created: DeliverySlot = {
+      ...input,
+      id: `SLOT-${String(deliverySlots.length + 1).padStart(3, '0')}-${Date.now().toString().slice(-3)}`,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setDeliverySlots((prev) => [...prev, created]);
+    showToast({
+      title: `Delivery slot "${created.name}" created`,
+      description: `${formatTime12h(created.startTime)} – ${formatTime12h(created.endTime)}`,
+      variant: 'success',
+    });
+    return { ok: true, slot: created };
+  };
+
+  const updateDeliverySlot = (
+    id: string,
+    updates: Partial<DeliverySlotInput>
+  ): { ok: boolean; error?: string } => {
+    const existing = deliverySlots.find((s) => s.id === id);
+    if (!existing) return { ok: false, error: 'Delivery slot not found.' };
+
+    const merged: DeliverySlotInput = {
+      name: updates.name ?? existing.name,
+      startTime: updates.startTime ?? existing.startTime,
+      endTime: updates.endTime ?? existing.endTime,
+      slotType: updates.slotType ?? existing.slotType,
+      warehouseId: updates.warehouseId ?? existing.warehouseId,
+      applicableDays: updates.applicableDays ?? existing.applicableDays,
+      capacity: updates.capacity ?? existing.capacity,
+      cutoffMinutesBefore: updates.cutoffMinutesBefore ?? existing.cutoffMinutesBefore,
+      deliveryFee: updates.deliveryFee ?? existing.deliveryFee,
+      minOrderValue: updates.minOrderValue ?? existing.minOrderValue,
+      status: updates.status ?? existing.status,
+    };
+
+    const err = validateSlotInput(merged, deliverySlots, id);
+    if (err) return { ok: false, error: err };
+
+    setDeliverySlots((prev) =>
+      prev.map((s) =>
+        s.id === id ? { ...s, ...merged, updatedAt: new Date().toISOString() } : s
+      )
+    );
+    showToast({ title: `Updated slot "${merged.name}"`, variant: 'success' });
+    return { ok: true };
+  };
+
+  const toggleDeliverySlotStatus = (id: string) => {
+    const target = deliverySlots.find((s) => s.id === id);
+    if (!target) return;
+    const nextStatus = target.status === 'Active' ? 'Disabled' : 'Active';
+    setDeliverySlots((prev) =>
+      prev.map((s) =>
+        s.id === id ? { ...s, status: nextStatus, updatedAt: new Date().toISOString() } : s
+      )
+    );
+    showToast({
+      title: `${target.name} ${nextStatus === 'Active' ? 'enabled' : 'disabled'}`,
+      description:
+        nextStatus === 'Disabled'
+          ? 'Hidden from new customer checkouts; existing bookings remain intact.'
+          : 'Now visible to eligible customers.',
+      variant: nextStatus === 'Active' ? 'success' : 'warning',
+    });
+  };
+
+  const copyDayScheduleToDays = (
+    warehouseId: string,
+    sourceDay: Weekday,
+    targetDays: Weekday[]
+  ) => {
+    if (targetDays.length === 0) return;
+    setDeliverySlots((prev) =>
+      prev.map((slot) => {
+        if (slot.warehouseId !== warehouseId) return slot;
+        const sourceHas = slot.applicableDays.includes(sourceDay);
+        const nextDays = new Set(slot.applicableDays);
+        for (const td of targetDays) {
+          if (sourceHas) nextDays.add(td);
+          else nextDays.delete(td);
+        }
+        return {
+          ...slot,
+          applicableDays: Array.from(nextDays),
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+    showToast({
+      title: `Copied ${sourceDay} schedule`,
+      description: `Applied to ${targetDays.join(', ')}`,
+      variant: 'success',
+    });
+  };
+
+  const updateFastDeliveryConfig = (
+    updates: Partial<FastDeliveryConfig>
+  ): { ok: boolean; error?: string } => {
+    const merged = { ...fastDeliveryConfig, ...updates };
+    if (merged.estimatedMinMins <= 0 || merged.estimatedMaxMins < merged.estimatedMinMins) {
+      return { ok: false, error: 'Estimated delivery window must have valid min <= max minutes.' };
+    }
+    if (merged.capacityPerHour <= 0) {
+      return { ok: false, error: 'Fast delivery hourly capacity must be greater than 0.' };
+    }
+    if (merged.deliveryFee < 0 || merged.minOrderValue < 0 || merged.maxDistanceKm <= 0) {
+      return { ok: false, error: 'Fee, minimum order, and max distance must be non-negative.' };
+    }
+    setFastDeliveryConfig(merged);
+    showToast({ title: 'Fast Delivery settings saved', variant: 'success' });
+    return { ok: true };
+  };
+
+  const reserveDeliverySlot = (params: {
+    warehouseId: string;
+    deliverySlotId: string;
+    deliveryDate: string;
+    orderId: string;
+  }): { ok: boolean; error?: string; reservation?: SlotReservation } => {
+    const avail = getSlotsAvailabilityForDate({
+      warehouseId: params.warehouseId,
+      deliveryDate: params.deliveryDate,
+      slots: deliverySlots,
+      reservations: slotReservations,
+    }).find((a) => a.slot.id === params.deliverySlotId);
+
+    if (!avail) {
+      return { ok: false, error: 'Selected delivery slot is not available for this warehouse/date.' };
+    }
+    if (avail.status === 'Expired') {
+      return { ok: false, error: 'Order cutoff time for this slot has passed.' };
+    }
+    if (avail.remainingCapacity <= 0 || avail.status === 'Fully Booked') {
+      return { ok: false, error: 'This delivery slot just filled up. Please choose another slot.' };
+    }
+
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+    const reservation: SlotReservation = {
+      id: `RES-${Date.now().toString().slice(-6)}`,
+      warehouseId: params.warehouseId,
+      deliverySlotId: params.deliverySlotId,
+      deliveryDate: params.deliveryDate,
+      orderId: params.orderId,
+      status: 'Booked',
+      expiresAt,
+      createdAt: now.toISOString(),
+    };
+    setSlotReservations((prev) => [...prev, reservation]);
+    return { ok: true, reservation };
+  };
+
+  const releaseSlotReservation = (reservationIdOrOrderId: string) => {
+    setSlotReservations((prev) =>
+      prev.map((r) =>
+        r.id === reservationIdOrOrderId || r.orderId === reservationIdOrOrderId
+          ? { ...r, status: 'Released' }
+          : r
+      )
+    );
+  };
+
+  const placeCustomerOrderWithSchedule = (params: {
+    customerName: string;
+    customerPhone: string;
+    deliveryAddress: string;
+    locationArea: string;
+    customerLat: number;
+    customerLng: number;
+    orderAmount: number;
+    deliveryMethod: DeliveryMethod;
+    deliveryDate?: string;
+    deliverySlotId?: string;
+  }): { ok: boolean; error?: string; order?: Order } => {
+    const serviceability = checkAddressServiceability(
+      params.customerLat,
+      params.customerLng,
+      warehouses
+    );
+    if (!serviceability.serviceable || !serviceability.selectedWarehouse) {
+      return { ok: false, error: serviceability.message };
+    }
+
+    const wh = serviceability.selectedWarehouse;
+    const orderId = `ORD-${1050 + orders.length}`;
+    let deliveryFee = 0;
+    let slotLabel = '';
+    const todayStr = new Date().toISOString().slice(0, 10);
+    let deliveryDate = params.deliveryDate || todayStr;
+
+    if (params.deliveryMethod === 'Fast') {
+      const fastCheck = checkFastDeliveryEligibility({
+        customerLat: params.customerLat,
+        customerLng: params.customerLng,
+        warehouses,
+        fastConfig: fastDeliveryConfig,
+        orderAmount: params.orderAmount,
+      });
+      if (!fastCheck.eligible) {
+        return { ok: false, error: fastCheck.reason || 'Fast Delivery is currently unavailable.' };
+      }
+      deliveryFee = fastCheck.deliveryFee;
+      slotLabel = `Fast Delivery (${fastCheck.estimatedWindowLabel})`;
+      deliveryDate = todayStr;
+      setFastDeliveryConfig((prev) => ({
+        ...prev,
+        bookedThisHour: prev.bookedThisHour + 1,
+      }));
+    } else {
+      if (!params.deliverySlotId) {
+        return { ok: false, error: 'Please select a delivery slot.' };
+      }
+      const res = reserveDeliverySlot({
+        warehouseId: wh.id,
+        deliverySlotId: params.deliverySlotId,
+        deliveryDate,
+        orderId,
+      });
+      if (!res.ok) {
+        return { ok: false, error: res.error };
+      }
+      const slot = deliverySlots.find((s) => s.id === params.deliverySlotId)!;
+      if (params.orderAmount < slot.minOrderValue) {
+        releaseSlotReservation(orderId);
+        return {
+          ok: false,
+          error: `Minimum order value for "${slot.name}" is ₹${slot.minOrderValue}.`,
+        };
+      }
+      deliveryFee = slot.deliveryFee;
+      slotLabel = `${slot.name} (${formatTime12h(slot.startTime)} – ${formatTime12h(slot.endTime)})`;
+    }
+
+    const newOrder: Order = {
+      id: orderId,
+      customerId: `CUST-${Date.now().toString().slice(-4)}`,
+      customerName: params.customerName,
+      customerPhone: params.customerPhone,
+      deliveryAddress: params.deliveryAddress,
+      locationArea: params.locationArea,
+      orderDate: new Date().toISOString(),
+      items: [],
+      itemSubtotal: params.orderAmount,
+      deliveryFee,
+      discount: 0,
+      finalAmount: params.orderAmount + deliveryFee,
+      paymentMethod: 'Cash on Delivery',
+      paymentStatus: 'Pending',
+      transactionRef: `TXN-${Date.now().toString().slice(-6)}`,
+      orderStatus: 'Confirmed',
+      warehouseId: wh.id,
+      warehouseName: wh.warehouseName,
+      deliveryMethod: params.deliveryMethod,
+      deliveryDate,
+      deliverySlotId: params.deliverySlotId,
+      deliverySlotLabel: slotLabel,
+      estimatedDeliveryTime:
+        params.deliveryMethod === 'Fast'
+          ? `${fastDeliveryConfig.estimatedMinMins}–${fastDeliveryConfig.estimatedMaxMins} mins`
+          : slotLabel,
+      timeline: [
+        {
+          status: 'Confirmed',
+          timestamp: new Date().toISOString(),
+          note: `Scheduled via ${wh.warehouseName} • ${slotLabel}`,
+          completed: true,
+        },
+      ],
+    };
+
+    setOrders((prev) => [newOrder, ...prev]);
+    showToast({
+      title: `Order ${orderId} placed`,
+      description: `${wh.warehouseName} • ${slotLabel}`,
+      variant: 'success',
+    });
+    return { ok: true, order: newOrder };
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -584,6 +1077,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         notifications,
         activityLogs,
         settings,
+        warehouses,
+        deliverySlots,
+        slotReservations,
+        fastDeliveryConfig,
         toasts,
         showToast,
         dismissToast,
@@ -613,6 +1110,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateSettings,
         addStaffUser,
         toggleStaffUserStatus,
+        addWarehouse,
+        updateWarehouse,
+        toggleWarehouseStatus,
+        updateWarehouseRadius,
+        deleteWarehouse,
+        checkServiceability,
+        addDeliverySlot,
+        updateDeliverySlot,
+        toggleDeliverySlotStatus,
+        copyDayScheduleToDays,
+        updateFastDeliveryConfig,
+        reserveDeliverySlot,
+        releaseSlotReservation,
+        placeCustomerOrderWithSchedule,
       }}
     >
       {children}

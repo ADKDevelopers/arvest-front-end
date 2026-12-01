@@ -43,6 +43,10 @@ const TONE_MAP: Record<string, BadgeTone> = {
   Available: 'green',
   Busy: 'amber',
   Offline: 'slate',
+  'Filling Fast': 'amber',
+  'Fully Booked': 'red',
+  Disabled: 'slate',
+  Expired: 'slate',
 
   // Returns
   Requested: 'amber',

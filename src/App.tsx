@@ -53,6 +53,11 @@ const DeliveryOperationsPage = lazy(() =>
     default: m.DeliveryOperationsPage,
   }))
 );
+const DeliverySchedulingPage = lazy(() =>
+  import('./pages/delivery/DeliverySchedulingPage').then((m) => ({
+    default: m.DeliverySchedulingPage,
+  }))
+);
 const DispatchCenterPage = lazy(() =>
   import('./pages/dispatch/DispatchCenterPage').then((m) => ({ default: m.DispatchCenterPage }))
 );
@@ -134,6 +139,14 @@ export function App() {
                     element={
                       <ProtectedRoute allowedRoles={['admin']}>
                         <DeliveryOperationsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="delivery-scheduling"
+                    element={
+                      <ProtectedRoute allowedRoles={['admin', 'supervisor']}>
+                        <DeliverySchedulingPage />
                       </ProtectedRoute>
                     }
                   />

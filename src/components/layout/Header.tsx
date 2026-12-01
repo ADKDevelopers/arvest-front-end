@@ -32,6 +32,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/customers': 'Customers',
   '/delivery-partners': 'Delivery Partners',
   '/delivery-ops': 'Delivery Operations',
+  '/delivery-scheduling': 'Delivery Scheduling',
   '/dispatch-center': 'Dispatch Center',
   '/offers': 'Offers & Discounts',
   '/returns': 'Returns & Refunds',

@@ -67,6 +67,12 @@ export interface Order {
   deliveryPartnerPhone?: string;
   assignedAt?: string;
   estimatedDeliveryTime?: string;
+  warehouseId?: string;
+  warehouseName?: string;
+  deliveryMethod?: DeliveryMethod;
+  deliveryDate?: string;
+  deliverySlotId?: string;
+  deliverySlotLabel?: string;
   timeline: OrderTimelineEvent[];
 }
 
@@ -330,4 +336,132 @@ export interface AppSettings {
   emailNotifications: boolean;
   smsNotifications: boolean;
   orderAlerts: boolean;
+}
+
+export type WarehouseStatus = 'Active' | 'Inactive';
+export type RadiusUnit = 'km' | 'm';
+
+export interface Warehouse {
+  id: string;
+  warehouseName: string;
+  warehouseCode: string;
+  address: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  deliveryRadiusKm: number;
+  status: WarehouseStatus;
+  contactPerson?: string;
+  contactNumber?: string;
+  email?: string;
+  description?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type WarehouseInput = Omit<Warehouse, 'id' | 'createdAt' | 'updatedAt'>;
+
+export interface EligibleWarehouseMatch {
+  warehouse: Warehouse;
+  distanceKm: number;
+}
+
+export interface ServiceabilityResult {
+  serviceable: boolean;
+  selectedWarehouse: Warehouse | null;
+  distanceKm: number | null;
+  eligibleWarehouses: EligibleWarehouseMatch[];
+  nearestWarehouse: Warehouse | null;
+  nearestDistanceKm: number | null;
+  message: string;
+}
+
+export type DeliveryMethod = 'Scheduled' | 'Fast';
+
+export type Weekday =
+  | 'Monday'
+  | 'Tuesday'
+  | 'Wednesday'
+  | 'Thursday'
+  | 'Friday'
+  | 'Saturday'
+  | 'Sunday';
+
+export type DeliverySlotType = 'Morning' | 'Afternoon' | 'Evening' | 'Night' | 'Custom';
+export type DeliverySlotStatus = 'Active' | 'Disabled';
+export type SlotAvailabilityStatus =
+  | 'Available'
+  | 'Filling Fast'
+  | 'Fully Booked'
+  | 'Disabled'
+  | 'Expired';
+
+export interface DeliverySlot {
+  id: string;
+  name: string;
+  startTime: string; // HH:mm 24h format
+  endTime: string; // HH:mm 24h format
+  slotType: DeliverySlotType;
+  warehouseId: string;
+  applicableDays: Weekday[];
+  capacity: number;
+  cutoffMinutesBefore: number;
+  deliveryFee: number;
+  minOrderValue: number;
+  status: DeliverySlotStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DeliverySlotInput = Omit<DeliverySlot, 'id' | 'createdAt' | 'updatedAt'>;
+
+export interface SlotReservation {
+  id: string;
+  warehouseId: string;
+  deliverySlotId: string;
+  deliveryDate: string; // YYYY-MM-DD
+  orderId: string;
+  status: 'Reserved' | 'Booked' | 'Released';
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface FastDeliveryConfig {
+  enabled: boolean;
+  warehouseIds: string[];
+  estimatedMinMins: number;
+  estimatedMaxMins: number;
+  capacityPerHour: number;
+  bookedThisHour: number;
+  deliveryFee: number;
+  minOrderValue: number;
+  maxDistanceKm: number;
+  operatingStartTime: string; // HH:mm
+  operatingEndTime: string; // HH:mm
+  cutoffTime: string; // HH:mm
+  bookingHorizonDays: number;
+  blackoutDates: string[]; // YYYY-MM-DD[]
+}
+
+export interface ComputedSlotAvailability {
+  slot: DeliverySlot;
+  bookedCount: number;
+  reservedCount: number;
+  remainingCapacity: number;
+  status: SlotAvailabilityStatus;
+  isPastCutoff: boolean;
+  meetsMinOrder: boolean;
+}
+
+export interface FastDeliveryEligibilityResult {
+  eligible: boolean;
+  reason?: string;
+  warehouse: Warehouse | null;
+  distanceKm: number | null;
+  estimatedWindowLabel: string;
+  deliveryFee: number;
+  remainingCapacity: number;
 }

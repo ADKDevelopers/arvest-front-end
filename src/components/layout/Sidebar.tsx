@@ -21,6 +21,7 @@ import {
   Eye,
   IndianRupee,
   Send,
+  Clock,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -106,6 +107,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           badge: pendingPartnersCount || undefined,
         },
         { label: 'Delivery Ops', to: '/delivery-ops', icon: MapPin, roles: ['admin'] },
+        {
+          label: 'Delivery Scheduling',
+          to: '/delivery-scheduling',
+          icon: Clock,
+          roles: ['admin', 'supervisor'],
+        },
       ],
     },
     {
