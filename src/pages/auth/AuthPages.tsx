@@ -410,3 +410,79 @@ export const ResetPasswordPage: React.FC = () => {
     </AuthShell>
   );
 };
+
+export const SuperAdminLoginPage: React.FC = () => {
+  const { currentUser, login } = useApp();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  if (currentUser?.role === 'super_admin') {
+    return <Navigate to="/" replace />;
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    const res = await login(email, password);
+    setSubmitting(false);
+    if (!res.ok || res.user?.role !== 'super_admin') {
+      setError('Invalid platform administrator credentials.');
+      return;
+    }
+    navigate('/');
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#0F3D2B] p-4">
+      <div className="w-full max-w-md rounded-3xl border border-white/15 bg-white p-8 shadow-2xl">
+        <div className="mb-6 flex items-center gap-3">
+          <ArvestCartLogo size={40} />
+          <div>
+            <p className="font-display text-lg font-bold text-[#174D35]">ArvestCart Platform</p>
+            <p className="text-[11px] font-semibold tracking-wider text-[#2E8B57] uppercase">
+              Restricted Platform Access
+            </p>
+          </div>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {error && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-[#D94C4C]">
+              {error}
+            </div>
+          )}
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-[#17251D]">Platform Email</label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-11 w-full rounded-xl border border-[#E6EBE5] px-3.5 text-sm focus:border-[#174D35] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-[#17251D]">Password</label>
+            <input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="h-11 w-full rounded-xl border border-[#E6EBE5] px-3.5 text-sm focus:border-[#174D35] focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="flex h-11 w-full items-center justify-center rounded-xl bg-[#174D35] text-sm font-semibold text-white hover:bg-[#123D2A] disabled:opacity-60"
+          >
+            {submitting ? 'Verifying...' : 'Sign In to Platform Console'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};

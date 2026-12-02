@@ -7,7 +7,8 @@ import {
   getAvailableDatesForWarehouse,
   getSlotsAvailabilityForDate,
 } from '../../domain/scheduling';
-import { DeliveryMethod } from '../../types';
+import { isFeatureEnabledForClient } from '../../domain/entitlements';
+import { DeliveryMethod, PaymentMethod } from '../../types';
 
 interface CustomerDeliverySchedulerProps {
   onOrderPlaced?: (orderId: string) => void;
@@ -24,6 +25,9 @@ export const CustomerDeliveryScheduler: React.FC<CustomerDeliverySchedulerProps>
   onOrderPlaced,
 }) => {
   const {
+    currentUser,
+    entitlements,
+    settings,
     warehouses,
     deliverySlots,
     slotReservations,
@@ -31,6 +35,13 @@ export const CustomerDeliveryScheduler: React.FC<CustomerDeliverySchedulerProps>
     checkServiceability,
     placeCustomerOrderWithSchedule,
   } = useApp();
+
+  const onlinePaymentAvailable =
+    isFeatureEnabledForClient(currentUser?.clientId, 'payment_gateway', entitlements) &&
+    (settings.upiEnabled || settings.cardsEnabled);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+    settings.defaultPaymentMethod || 'Cash on Delivery'
+  );
 
   const [customerName, setCustomerName] = useState('Aarav Mehta');
   const [customerPhone, setCustomerPhone] = useState('+91 98455 12345');
@@ -121,6 +132,7 @@ export const CustomerDeliveryScheduler: React.FC<CustomerDeliverySchedulerProps>
       deliveryMethod,
       deliveryDate: selectedDate,
       deliverySlotId: deliveryMethod === 'Scheduled' ? selectedSlotId : undefined,
+      paymentMethod,
     });
 
     if (!res.ok) {
@@ -367,6 +379,53 @@ export const CustomerDeliveryScheduler: React.FC<CustomerDeliverySchedulerProps>
               )}
             </div>
           )}
+          {/* Payment Method Selection (COD Default + Entitlement-Gated Online Payment) */}
+          <div className="space-y-2">
+            <p className="text-xs font-bold text-[#17251D] dark:text-[#ECEFED]">
+              5. Payment Method
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {settings.codEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('Cash on Delivery')}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                    paymentMethod === 'Cash on Delivery'
+                      ? 'border-[#174D35] bg-[#174D35] text-white'
+                      : 'border-[#E6EBE5] bg-white text-[#17251D] dark:border-[#2A302D] dark:bg-[#141816] dark:text-[#ECEFED]'
+                  }`}
+                >
+                  Cash on Delivery (Default)
+                </button>
+              )}
+              {onlinePaymentAvailable && settings.upiEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('UPI')}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                    paymentMethod === 'UPI'
+                      ? 'border-[#174D35] bg-[#174D35] text-white'
+                      : 'border-[#E6EBE5] bg-white text-[#17251D] dark:border-[#2A302D] dark:bg-[#141816] dark:text-[#ECEFED]'
+                  }`}
+                >
+                  UPI
+                </button>
+              )}
+              {onlinePaymentAvailable && settings.cardsEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('Card')}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                    paymentMethod === 'Card'
+                      ? 'border-[#174D35] bg-[#174D35] text-white'
+                      : 'border-[#E6EBE5] bg-white text-[#17251D] dark:border-[#2A302D] dark:bg-[#141816] dark:text-[#ECEFED]'
+                  }`}
+                >
+                  Credit / Debit Card
+                </button>
+              )}
+            </div>
+          </div>
         </>
       )}
 

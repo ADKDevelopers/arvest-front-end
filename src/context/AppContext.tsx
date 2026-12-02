@@ -1,11 +1,14 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import {
   ActivityLog,
   AdjustmentType,
   AppNotification,
   AppSettings,
+  AuditLog,
   AuthUser,
   Category,
+  Client,
+  ClientFeatureEntitlement,
   Customer,
   DeliveryMethod,
   DeliveryPartner,
@@ -13,10 +16,12 @@ import {
   DeliverySlotInput,
   Farmer,
   FastDeliveryConfig,
+  FeatureKey,
   InventoryHistoryEntry,
   Offer,
   Order,
   OrderStatus,
+  PermissionKey,
   Product,
   ReturnRequest,
   ReturnStatus,
@@ -29,10 +34,13 @@ import {
 } from '../types';
 import {
   INITIAL_ACTIVITY_LOGS,
+  INITIAL_AUDIT_LOGS,
   INITIAL_CATEGORIES,
+  INITIAL_CLIENTS,
   INITIAL_CUSTOMERS,
   INITIAL_DELIVERY_PARTNERS,
   INITIAL_DELIVERY_SLOTS,
+  INITIAL_ENTITLEMENTS,
   INITIAL_FARMERS,
   INITIAL_FAST_DELIVERY_CONFIG,
   INITIAL_INVENTORY_HISTORY,
@@ -59,6 +67,7 @@ import {
   getSlotsAvailabilityForDate,
   validateSlotInput,
 } from '../domain/scheduling';
+import { isFeatureEnabledForClient, validateFeatureToggle } from '../domain/entitlements';
 
 export interface ToastItem {
   id: string;
@@ -86,6 +95,9 @@ interface AppContextValue {
   deliverySlots: DeliverySlot[];
   slotReservations: SlotReservation[];
   fastDeliveryConfig: FastDeliveryConfig;
+  clients: Client[];
+  entitlements: ClientFeatureEntitlement[];
+  auditLogs: AuditLog[];
   toasts: ToastItem[];
 
   showToast: (toast: Omit<ToastItem, 'id'>) => void;
@@ -166,7 +178,28 @@ interface AppContextValue {
     deliveryMethod: DeliveryMethod;
     deliveryDate?: string;
     deliverySlotId?: string;
+    paymentMethod?: Order['paymentMethod'];
   }) => { ok: boolean; error?: string; order?: Order };
+
+  recordAuditLog: (entry: Omit<AuditLog, 'id' | 'actorId' | 'actorName' | 'actorRole' | 'timestamp'>) => void;
+  addClient: (client: Omit<Client, 'id' | 'createdAt'>) => Client;
+  updateClient: (id: string, updates: Partial<Client>) => void;
+  createAdminAccount: (input: {
+    name: string;
+    email: string;
+    phone: string;
+    clientId: string;
+    permissions: PermissionKey[];
+  }) => { ok: boolean; error?: string; user?: AuthUser };
+  updateAdminAccount: (
+    id: string,
+    updates: Partial<Pick<AuthUser, 'name' | 'email' | 'phone' | 'clientId' | 'permissions' | 'status'>>
+  ) => { ok: boolean; error?: string };
+  toggleClientFeature: (
+    clientId: string,
+    featureKey: FeatureKey,
+    enabled: boolean
+  ) => { ok: boolean; error?: string };
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -196,13 +229,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [returns, setReturns] = useState<ReturnRequest[]>(INITIAL_RETURNS);
   const [notifications, setNotifications] = useState<AppNotification[]>(INITIAL_NOTIFICATIONS);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(INITIAL_ACTIVITY_LOGS);
-  const [settings, setSettings] = useState<AppSettings>(INITIAL_SETTINGS);
+  const [settingsByClient, setSettingsByClient] = useState<Record<string, AppSettings>>(() => {
+    try {
+      const saved = localStorage.getItem('arvestcart_client_settings');
+      return saved ? (JSON.parse(saved) as Record<string, AppSettings>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const settings = useMemo(() => {
+    const cid = currentUser?.clientId || 'CLI-001';
+    return settingsByClient[cid] || INITIAL_SETTINGS;
+  }, [currentUser?.clientId, settingsByClient]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>(INITIAL_WAREHOUSES);
   const [deliverySlots, setDeliverySlots] = useState<DeliverySlot[]>(INITIAL_DELIVERY_SLOTS);
   const [slotReservations, setSlotReservations] = useState<SlotReservation[]>(INITIAL_SLOT_RESERVATIONS);
   const [fastDeliveryConfig, setFastDeliveryConfig] = useState<FastDeliveryConfig>(
     INITIAL_FAST_DELIVERY_CONFIG
   );
+  const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
+  const [entitlements, setEntitlements] = useState<ClientFeatureEntitlement[]>(INITIAL_ENTITLEMENTS);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(INITIAL_AUDIT_LOGS);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const dismissToast = useCallback((id: string) => {
@@ -612,13 +659,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateSettings = (updates: Partial<AppSettings>) => {
-    setSettings((prev) => ({ ...prev, ...updates }));
+    const cid = currentUser?.clientId || 'CLI-001';
+    const onlineEnabled = isFeatureEnabledForClient(cid, 'payment_gateway', entitlements);
+    const sanitized: Partial<AppSettings> = { ...updates };
+
+    if (!onlineEnabled) {
+      if (sanitized.upiEnabled) sanitized.upiEnabled = false;
+      if (sanitized.cardsEnabled) sanitized.cardsEnabled = false;
+      if (
+        sanitized.defaultPaymentMethod &&
+        sanitized.defaultPaymentMethod !== 'Cash on Delivery'
+      ) {
+        sanitized.defaultPaymentMethod = 'Cash on Delivery';
+      }
+    }
+
+    const nextSettings: AppSettings = { ...settings, ...sanitized };
+    setSettingsByClient((prev) => {
+      const nextMap = { ...prev, [cid]: nextSettings };
+      localStorage.setItem('arvestcart_client_settings', JSON.stringify(nextMap));
+      return nextMap;
+    });
+
+    if (
+      updates.codEnabled !== undefined ||
+      updates.upiEnabled !== undefined ||
+      updates.cardsEnabled !== undefined ||
+      updates.defaultPaymentMethod !== undefined
+    ) {
+      recordAuditLog({
+        action: 'PAYMENT_SETTINGS_UPDATED',
+        module: 'System Settings',
+        entityType: 'AppSettings',
+        entityId: cid,
+        clientId: cid,
+        previousValue: `COD=${settings.codEnabled}, Default=${settings.defaultPaymentMethod}`,
+        newValue: `COD=${nextSettings.codEnabled}, Default=${nextSettings.defaultPaymentMethod}`,
+      });
+    }
     showToast({ title: 'Settings saved', variant: 'success' });
   };
 
   const addStaffUser = (user: Omit<AuthUser, 'id' | 'lastLogin'>) => {
+    if (currentUser?.role !== 'admin' && currentUser?.role !== 'super_admin') return;
+    const safeRole: UserRole = currentUser.role === 'super_admin' ? user.role : 'supervisor';
     const created: AuthUser = {
       ...user,
+      role: safeRole,
+      clientId: currentUser.role === 'super_admin' ? user.clientId : currentUser.clientId,
       id: `USR-${String(users.length + 1).padStart(3, '0')}`,
       lastLogin: 'Never',
     };
@@ -627,6 +715,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const toggleStaffUserStatus = (id: string) => {
+    const target = users.find((u) => u.id === id);
+    if (!target || target.role === 'super_admin') {
+      showToast({ title: 'Operation not permitted', variant: 'error' });
+      return;
+    }
+    if (
+      currentUser?.role !== 'super_admin' &&
+      target.clientId !== currentUser?.clientId
+    ) {
+      showToast({ title: 'Cross-client access denied', variant: 'error' });
+      return;
+    }
     setUsers((prev) =>
       prev.map((u) => (u.id === id ? { ...u, status: u.status === 'Active' ? 'Inactive' : 'Active' } : u))
     );
@@ -636,6 +736,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addWarehouse = (
     input: WarehouseInput
   ): { ok: boolean; error?: string; warehouse?: Warehouse } => {
+    if (currentUser?.role !== 'super_admin') {
+      return { ok: false, error: 'Only Super Admin can create warehouses.' };
+    }
     const normalizedCode = input.warehouseCode.trim().toUpperCase();
     if (warehouses.some((w) => w.warehouseCode.toUpperCase() === normalizedCode)) {
       return { ok: false, error: `Warehouse code "${normalizedCode}" already exists.` };
@@ -648,23 +751,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const now = new Date().toISOString();
     const created: Warehouse = {
       ...input,
+      clientId: input.clientId || clients[0]?.id || 'CLI-001',
       warehouseCode: normalizedCode,
       id: `WH-${String(warehouses.length + 1).padStart(3, '0')}-${Date.now().toString().slice(-3)}`,
       createdAt: now,
       updatedAt: now,
     };
     setWarehouses((prev) => [created, ...prev]);
-    setActivityLogs((prev) => [
-      {
-        id: `ACT-${Date.now()}`,
-        type: 'admin',
-        title: `Added warehouse ${created.warehouseName}`,
-        description: `${created.warehouseCode} • ${created.city} (${created.deliveryRadiusKm} km radius)`,
-        actor: currentUser?.name || 'Admin',
-        timestamp: 'Just now',
-      },
-      ...prev,
-    ]);
+    recordAuditLog({
+      action: 'WAREHOUSE_CREATED',
+      module: 'Warehouse Management',
+      entityType: 'Warehouse',
+      entityId: created.id,
+      clientId: created.clientId,
+      newValue: `${created.warehouseName} (${created.deliveryRadiusKm} km)`,
+    });
     showToast({
       title: `Warehouse "${created.warehouseName}" created`,
       description: `${created.deliveryRadiusKm} km service radius configured`,
@@ -677,6 +778,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     id: string,
     updates: Partial<WarehouseInput>
   ): { ok: boolean; error?: string } => {
+    if (currentUser?.role !== 'super_admin') {
+      return { ok: false, error: 'Only Super Admin can modify warehouses.' };
+    }
     const existing = warehouses.find((w) => w.id === id);
     if (!existing) return { ok: false, error: 'Warehouse not found.' };
 
@@ -709,6 +813,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : w
       )
     );
+    recordAuditLog({
+      action:
+        updates.clientId && updates.clientId !== existing.clientId
+          ? 'WAREHOUSE_REASSIGNED'
+          : 'WAREHOUSE_UPDATED',
+      module: 'Warehouse Management',
+      entityType: 'Warehouse',
+      entityId: id,
+      clientId: updates.clientId ?? existing.clientId,
+      previousValue: `${existing.warehouseName} (${existing.clientId || 'Unassigned'}, ${existing.deliveryRadiusKm} km)`,
+      newValue: `${updates.warehouseName ?? existing.warehouseName} (${updates.clientId ?? existing.clientId}, ${nextRadius} km)`,
+    });
     showToast({
       title: 'Warehouse updated',
       description: `${updates.warehouseName ?? existing.warehouseName} saved`,
@@ -718,6 +834,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const toggleWarehouseStatus = (id: string) => {
+    if (currentUser?.role !== 'super_admin') return;
     const target = warehouses.find((w) => w.id === id);
     if (!target) return;
     const nextStatus = target.status === 'Active' ? 'Inactive' : 'Active';
@@ -726,6 +843,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         w.id === id ? { ...w, status: nextStatus, updatedAt: new Date().toISOString() } : w
       )
     );
+    recordAuditLog({
+      action: nextStatus === 'Active' ? 'WAREHOUSE_ACTIVATED' : 'WAREHOUSE_DEACTIVATED',
+      module: 'Warehouse Management',
+      entityType: 'Warehouse',
+      entityId: id,
+      clientId: target.clientId,
+      previousValue: target.status,
+      newValue: nextStatus,
+    });
     showToast({
       title: `${target.warehouseName} marked ${nextStatus}`,
       description:
@@ -740,6 +866,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     id: string,
     radiusKm: number
   ): { ok: boolean; error?: string } => {
+    if (currentUser?.role !== 'super_admin') {
+      return { ok: false, error: 'Only Super Admin can change warehouse radius.' };
+    }
+    const target = warehouses.find((w) => w.id === id);
+    if (!target) return { ok: false, error: 'Warehouse not found.' };
     const radErr = validateRadiusKm(radiusKm);
     if (radErr) return { ok: false, error: radErr };
 
@@ -750,6 +881,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : w
       )
     );
+    recordAuditLog({
+      action: 'WAREHOUSE_RADIUS_UPDATED',
+      module: 'Warehouse Management',
+      entityType: 'Warehouse',
+      entityId: id,
+      clientId: target.clientId,
+      previousValue: `${target.deliveryRadiusKm} km`,
+      newValue: `${radiusKm} km`,
+    });
     showToast({
       title: 'Delivery radius updated',
       description: `Service coverage updated to ${radiusKm} km`,
@@ -954,17 +1094,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     deliveryMethod: DeliveryMethod;
     deliveryDate?: string;
     deliverySlotId?: string;
+    paymentMethod?: Order['paymentMethod'];
   }): { ok: boolean; error?: string; order?: Order } => {
+    const activeClientWarehouses =
+      currentUser?.role === 'super_admin'
+        ? warehouses
+        : warehouses.filter((w) => (w.clientId || 'CLI-001') === currentUser?.clientId);
     const serviceability = checkAddressServiceability(
       params.customerLat,
       params.customerLng,
-      warehouses
+      activeClientWarehouses
     );
     if (!serviceability.serviceable || !serviceability.selectedWarehouse) {
       return { ok: false, error: serviceability.message };
     }
 
     const wh = serviceability.selectedWarehouse;
+    const whClientId = wh.clientId || currentUser?.clientId || 'CLI-001';
+    const onlineAllowed = isFeatureEnabledForClient(whClientId, 'payment_gateway', entitlements);
+    const chosenPayment = params.paymentMethod || settings.defaultPaymentMethod || 'Cash on Delivery';
+
+    if (chosenPayment !== 'Cash on Delivery' && !onlineAllowed) {
+      return {
+        ok: false,
+        error: 'Online Payment is disabled for this client. Please choose Cash on Delivery.',
+      };
+    }
+
     const orderId = `ORD-${1050 + orders.length}`;
     let deliveryFee = 0;
     let slotLabel = '';
@@ -1027,8 +1183,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       deliveryFee,
       discount: 0,
       finalAmount: params.orderAmount + deliveryFee,
-      paymentMethod: 'Cash on Delivery',
-      paymentStatus: 'Pending',
+      paymentMethod: chosenPayment,
+      paymentStatus: chosenPayment === 'Cash on Delivery' ? 'Pending' : 'Paid',
       transactionRef: `TXN-${Date.now().toString().slice(-6)}`,
       orderStatus: 'Confirmed',
       warehouseId: wh.id,
@@ -1060,11 +1216,196 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { ok: true, order: newOrder };
   };
 
+  const recordAuditLog = useCallback(
+    (entry: Omit<AuditLog, 'id' | 'actorId' | 'actorName' | 'actorRole' | 'timestamp'>) => {
+      const log: AuditLog = {
+        ...entry,
+        id: `AUD-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`,
+        actorId: currentUser?.id || 'SYSTEM',
+        actorName: currentUser?.name || 'System',
+        actorRole: currentUser?.role || 'super_admin',
+        timestamp: new Date().toISOString(),
+      };
+      setAuditLogs((prev) => [log, ...prev]);
+    },
+    [currentUser]
+  );
+
+  const addClient = (client: Omit<Client, 'id' | 'createdAt'>): Client => {
+    const created: Client = {
+      ...client,
+      id: `CLI-${String(clients.length + 1).padStart(3, '0')}`,
+      createdAt: new Date().toISOString(),
+    };
+    setClients((prev) => [created, ...prev]);
+    recordAuditLog({
+      action: 'CLIENT_CREATED',
+      module: 'Client Management',
+      entityType: 'Client',
+      entityId: created.id,
+      clientId: created.id,
+      newValue: `${created.name} (${created.packageName})`,
+    });
+    showToast({ title: `Client "${created.name}" onboarded`, variant: 'success' });
+    return created;
+  };
+
+  const updateClient = (id: string, updates: Partial<Client>) => {
+    const existing = clients.find((c) => c.id === id);
+    if (!existing) return;
+    setClients((prev) => prev.map((c) => (c.id === id ? { ...c, ...updates } : c)));
+    recordAuditLog({
+      action: 'CLIENT_UPDATED',
+      module: 'Client Management',
+      entityType: 'Client',
+      entityId: id,
+      clientId: id,
+      previousValue: `${existing.name} (${existing.status})`,
+      newValue: `${updates.name ?? existing.name} (${updates.status ?? existing.status})`,
+    });
+    showToast({ title: 'Client details updated', variant: 'success' });
+  };
+
+  const createAdminAccount = (input: {
+    name: string;
+    email: string;
+    phone: string;
+    clientId: string;
+    permissions: PermissionKey[];
+  }): { ok: boolean; error?: string; user?: AuthUser } => {
+    if (currentUser?.role !== 'super_admin') {
+      return { ok: false, error: 'Only Super Admin can create Admin accounts.' };
+    }
+    const emailNorm = input.email.trim().toLowerCase();
+    if (users.some((u) => u.email.toLowerCase() === emailNorm)) {
+      return { ok: false, error: 'An account with this email already exists.' };
+    }
+    const now = new Date().toISOString();
+    const created: AuthUser = {
+      id: `USR-${String(users.length + 1).padStart(3, '0')}`,
+      name: input.name.trim(),
+      email: emailNorm,
+      phone: input.phone.trim(),
+      role: 'admin',
+      clientId: input.clientId,
+      permissions: input.permissions,
+      avatar:
+        'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
+      status: 'Active',
+      lastLogin: 'Never',
+      createdAt: now,
+      updatedAt: now,
+    };
+    setUsers((prev) => [...prev, created]);
+    recordAuditLog({
+      action: 'ADMIN_CREATED',
+      module: 'Admin Accounts',
+      entityType: 'AuthUser',
+      entityId: created.id,
+      clientId: created.clientId,
+      newValue: `${created.name} (${created.email}) • ${created.permissions?.length || 0} perms`,
+    });
+    showToast({ title: `Admin account created for ${created.name}`, variant: 'success' });
+    return { ok: true, user: created };
+  };
+
+  const updateAdminAccount = (
+    id: string,
+    updates: Partial<
+      Pick<AuthUser, 'name' | 'email' | 'phone' | 'clientId' | 'permissions' | 'status'>
+    >
+  ): { ok: boolean; error?: string } => {
+    if (currentUser?.role !== 'super_admin') {
+      return { ok: false, error: 'Only Super Admin can modify Admin accounts.' };
+    }
+    const existing = users.find((u) => u.id === id);
+    if (!existing || existing.role === 'super_admin') {
+      return { ok: false, error: 'Target Admin account not found.' };
+    }
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === id ? { ...u, ...updates, updatedAt: new Date().toISOString() } : u
+      )
+    );
+    recordAuditLog({
+      action:
+        updates.status && updates.status !== existing.status
+          ? updates.status === 'Active'
+            ? 'ADMIN_ACTIVATED'
+            : 'ADMIN_DEACTIVATED'
+          : 'ADMIN_UPDATED',
+      module: 'Admin Accounts',
+      entityType: 'AuthUser',
+      entityId: id,
+      clientId: updates.clientId ?? existing.clientId,
+      previousValue: `${existing.status} • ${existing.permissions?.length ?? 'default'} perms`,
+      newValue: `${updates.status ?? existing.status} • ${(updates.permissions ?? existing.permissions)?.length ?? 'default'} perms`,
+    });
+    showToast({ title: `Updated Admin "${updates.name ?? existing.name}"`, variant: 'success' });
+    return { ok: true };
+  };
+
+  const toggleClientFeature = (
+    clientId: string,
+    featureKey: FeatureKey,
+    enabled: boolean
+  ): { ok: boolean; error?: string } => {
+    if (currentUser?.role !== 'super_admin') {
+      return { ok: false, error: 'Only Super Admin can toggle platform features.' };
+    }
+    const err = validateFeatureToggle(clientId, featureKey, enabled, entitlements);
+    if (err) return { ok: false, error: err };
+
+    const now = new Date().toISOString();
+    setEntitlements((prev) => {
+      const exists = prev.some((e) => e.clientId === clientId && e.featureKey === featureKey);
+      if (exists) {
+        return prev.map((e) =>
+          e.clientId === clientId && e.featureKey === featureKey
+            ? { ...e, enabled, lastModifiedAt: now, modifiedBy: currentUser.name }
+            : e
+        );
+      }
+      return [
+        ...prev,
+        { clientId, featureKey, enabled, lastModifiedAt: now, modifiedBy: currentUser.name },
+      ];
+    });
+
+    recordAuditLog({
+      action: enabled ? 'FEATURE_ENABLED' : 'FEATURE_DISABLED',
+      module: 'Feature Management',
+      entityType: 'ClientFeatureEntitlement',
+      entityId: `${clientId}:${featureKey}`,
+      clientId,
+      previousValue: `enabled=${!enabled}`,
+      newValue: `enabled=${enabled}`,
+    });
+    showToast({
+      title: `Feature ${enabled ? 'enabled' : 'disabled'}`,
+      description: `${featureKey} for ${clientId}`,
+      variant: enabled ? 'success' : 'warning',
+    });
+    return { ok: true };
+  };
+
+  const scopedUsers = useMemo(() => {
+    if (currentUser?.role === 'super_admin') return users;
+    return users.filter(
+      (u) => u.role !== 'super_admin' && u.clientId === currentUser?.clientId
+    );
+  }, [currentUser, users]);
+
+  const scopedWarehouses = useMemo(() => {
+    if (currentUser?.role === 'super_admin') return warehouses;
+    return warehouses.filter((w) => (w.clientId || 'CLI-001') === currentUser?.clientId);
+  }, [currentUser, warehouses]);
+
   return (
     <AppContext.Provider
       value={{
         currentUser,
-        users,
+        users: scopedUsers,
         orders,
         products,
         categories,
@@ -1077,10 +1418,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         notifications,
         activityLogs,
         settings,
-        warehouses,
+        warehouses: scopedWarehouses,
         deliverySlots,
         slotReservations,
         fastDeliveryConfig,
+        clients,
+        entitlements,
+        auditLogs,
         toasts,
         showToast,
         dismissToast,
@@ -1124,6 +1468,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         reserveDeliverySlot,
         releaseSlotReservation,
         placeCustomerOrderWithSchedule,
+        recordAuditLog,
+        addClient,
+        updateClient,
+        createAdminAccount,
+        updateAdminAccount,
+        toggleClientFeature,
       }}
     >
       {children}

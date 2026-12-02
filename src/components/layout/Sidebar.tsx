@@ -22,10 +22,16 @@ import {
   IndianRupee,
   Send,
   Clock,
+  Building2,
+  ShieldCheck,
+  SlidersHorizontal,
+  FileText,
+  IndianRupee as RupeeIcon,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { UserRole } from '../../types';
+import { FeatureKey, UserRole } from '../../types';
+import { isFeatureEnabledForClient } from '../../domain/entitlements';
 import { ArvestCartLogo } from '../ui/ArvestCartLogo';
 import { SidebarSkeleton } from '../ui/Skeleton';
 import { useScrollLock } from '../../hooks/useScrollLock';
@@ -35,6 +41,7 @@ interface NavItem {
   to: string;
   icon: React.ComponentType<{ className?: string }>;
   roles: UserRole[];
+  featureKey?: FeatureKey;
   badge?: number;
 }
 
@@ -53,7 +60,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
   isNavigationLoading = false,
 }) => {
-  const { currentUser, logout, orders, deliveryPartners, returns, notifications } = useApp();
+  const { currentUser, logout, orders, deliveryPartners, returns, notifications, entitlements } =
+    useApp();
   const location = useLocation();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
@@ -69,80 +77,124 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const pendingReturnsCount = returns.filter((r) => r.status === 'Requested').length;
   const unreadNotifsCount = notifications.filter((n) => !n.isRead).length;
 
-  const navGroups: { title: string; items: NavItem[] }[] = [
-    {
-      title: 'Overview',
-      items: [
-        { label: 'Dashboard', to: '/', icon: LayoutDashboard, roles: ['admin', 'supervisor'] },
-      ],
-    },
-    {
-      title: 'Commerce & Catalog',
-      items: [
-        { label: 'Orders', to: '/orders', icon: ShoppingBag, roles: ['admin'], badge: pendingOrdersCount },
-        { label: 'Products', to: '/products', icon: Leaf, roles: ['admin', 'supervisor'] },
-        { label: 'Inventory', to: '/inventory', icon: Warehouse, roles: ['admin', 'supervisor'] },
-        { label: 'Categories', to: '/categories', icon: FolderTree, roles: ['admin', 'supervisor'] },
-        { label: 'Pricing', to: '/pricing', icon: IndianRupee, roles: ['supervisor', 'admin'] },
-        { label: 'App Visibility', to: '/visibility', icon: Eye, roles: ['supervisor'] },
-      ],
-    },
-    {
-      title: 'Network',
-      items: [
-        { label: 'Vendors', to: '/farmers', icon: Tractor, roles: ['admin'] },
-        { label: 'Customers', to: '/customers', icon: Users, roles: ['admin'] },
-        {
-          label: 'Dispatch Center',
-          to: '/dispatch-center',
-          icon: Send,
-          roles: ['admin'],
-          badge: 10,
-        },
-        {
-          label: 'Delivery Partners',
-          to: '/delivery-partners',
-          icon: Bike,
-          roles: ['admin'],
-          badge: pendingPartnersCount || undefined,
-        },
-        { label: 'Delivery Ops', to: '/delivery-ops', icon: MapPin, roles: ['admin'] },
-        {
-          label: 'Delivery Scheduling',
-          to: '/delivery-scheduling',
-          icon: Clock,
-          roles: ['admin', 'supervisor'],
-        },
-      ],
-    },
-    {
-      title: 'Growth & Care',
-      items: [
-        { label: 'Offers & Discounts', to: '/offers', icon: Tag, roles: ['admin'] },
-        {
-          label: 'Returns & Refunds',
-          to: '/returns',
-          icon: RotateCcw,
-          roles: ['admin'],
-          badge: pendingReturnsCount || undefined,
-        },
-        {
-          label: 'Notifications',
-          to: '/notifications',
-          icon: Bell,
-          roles: ['admin'],
-          badge: unreadNotifsCount || undefined,
-        },
-      ],
-    },
-    {
-      title: 'Intelligence',
-      items: [
-        { label: 'Reports & Analytics', to: '/reports', icon: BarChart3, roles: ['admin', 'supervisor'] },
-        { label: 'Settings', to: '/settings', icon: Settings, roles: ['admin'] },
-      ],
-    },
-  ];
+  const navGroups: { title: string; items: NavItem[] }[] =
+    role === 'super_admin'
+      ? [
+          {
+            title: 'Overview',
+            items: [
+              { label: 'Platform Dashboard', to: '/', icon: LayoutDashboard, roles: ['super_admin'] },
+            ],
+          },
+          {
+            title: 'Client Management',
+            items: [
+              { label: 'Clients', to: '/super-admin/clients', icon: Building2, roles: ['super_admin'] },
+              { label: 'Admin Accounts', to: '/super-admin/admins', icon: ShieldCheck, roles: ['super_admin'] },
+              { label: 'Feature Management', to: '/super-admin/features', icon: SlidersHorizontal, roles: ['super_admin'] },
+            ],
+          },
+          {
+            title: 'Platform Management',
+            items: [
+              { label: 'Customer Management', to: '/super-admin/customers', icon: Users, roles: ['super_admin'] },
+              { label: 'Warehouse & Radius', to: '/super-admin/warehouses', icon: MapPin, roles: ['super_admin'] },
+            ],
+          },
+          {
+            title: 'Security & Reports',
+            items: [
+              { label: 'Audit Log Reports', to: '/super-admin/audit-reports', icon: FileText, roles: ['super_admin'] },
+            ],
+          },
+        ]
+      : [
+          {
+            title: 'Overview',
+            items: [
+              { label: 'Dashboard', to: '/', icon: LayoutDashboard, roles: ['admin', 'supervisor'] },
+            ],
+          },
+          {
+            title: 'Commerce & Catalog',
+            items: [
+              { label: 'Orders', to: '/orders', icon: ShoppingBag, roles: ['admin'], badge: pendingOrdersCount },
+              { label: 'Products', to: '/products', icon: Leaf, roles: ['admin', 'supervisor'] },
+              { label: 'Inventory', to: '/inventory', icon: Warehouse, roles: ['admin', 'supervisor'] },
+              { label: 'Categories', to: '/categories', icon: FolderTree, roles: ['admin', 'supervisor'] },
+              { label: 'Pricing', to: '/pricing', icon: IndianRupee, roles: ['supervisor', 'admin'] },
+              { label: 'App Visibility', to: '/visibility', icon: Eye, roles: ['supervisor'] },
+            ],
+          },
+          {
+            title: 'Network',
+            items: [
+              { label: 'Vendors', to: '/farmers', icon: Tractor, roles: ['admin'] },
+              {
+                label: 'Dispatch Center',
+                to: '/dispatch-center',
+                icon: Send,
+                roles: ['admin'],
+                featureKey: 'dispatch_center',
+                badge: 10,
+              },
+              {
+                label: 'Delivery Partners',
+                to: '/delivery-partners',
+                icon: Bike,
+                roles: ['admin'],
+                badge: pendingPartnersCount || undefined,
+              },
+              {
+                label: 'Delivery Scheduling',
+                to: '/delivery-scheduling',
+                icon: Clock,
+                roles: ['admin', 'supervisor'],
+                featureKey: 'delivery_scheduling',
+              },
+            ],
+          },
+          {
+            title: 'Growth & Care',
+            items: [
+              {
+                label: 'Offers & Discounts',
+                to: '/offers',
+                icon: Tag,
+                roles: ['admin'],
+                featureKey: 'offers_discounts',
+              },
+              {
+                label: 'Returns & Refunds',
+                to: '/returns',
+                icon: RotateCcw,
+                roles: ['admin'],
+                badge: pendingReturnsCount || undefined,
+              },
+              {
+                label: 'Notifications',
+                to: '/notifications',
+                icon: Bell,
+                roles: ['admin'],
+                featureKey: 'customer_notifications',
+                badge: unreadNotifsCount || undefined,
+              },
+            ],
+          },
+          {
+            title: 'Intelligence',
+            items: [
+              {
+                label: 'Reports & Analytics',
+                to: '/reports',
+                icon: BarChart3,
+                roles: ['admin', 'supervisor'],
+                featureKey: 'reports_analytics',
+              },
+              { label: 'Settings', to: '/settings', icon: Settings, roles: ['admin'] },
+            ],
+          },
+        ];
 
   const renderContent = (isMobile = false) => {
     const isCollapsed = !isMobile && collapsed;
@@ -181,7 +233,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   ArvestCart
                 </p>
                 <p className="truncate text-[11px] font-semibold tracking-wider text-[#C8EF7A] uppercase">
-                  {role === 'admin' ? 'Admin Panel' : 'Supervisor Panel'}
+                  {role === 'super_admin'
+                    ? 'Super Admin Panel'
+                    : role === 'admin'
+                      ? 'Admin Panel'
+                      : 'Supervisor Panel'}
                 </p>
               </div>
             )}
@@ -211,7 +267,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Navigation Groups */}
         <nav className="no-scrollbar flex-1 space-y-5 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-4">
           {navGroups.map((group) => {
-            const visibleItems = group.items.filter((item) => item.roles.includes(role));
+            const visibleItems = group.items.filter(
+              (item) =>
+                item.roles.includes(role) &&
+                (!item.featureKey ||
+                  role === 'super_admin' ||
+                  isFeatureEnabledForClient(currentUser?.clientId, item.featureKey, entitlements))
+            );
             if (visibleItems.length === 0) return null;
 
             return (

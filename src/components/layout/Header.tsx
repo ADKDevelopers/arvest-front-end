@@ -39,6 +39,12 @@ const ROUTE_TITLES: Record<string, string> = {
   '/notifications': 'Notification Center',
   '/reports': 'Reports & Analytics',
   '/settings': 'System Settings',
+  '/super-admin/clients': 'Client Management',
+  '/super-admin/admins': 'Admin Accounts',
+  '/super-admin/features': 'Feature Management',
+  '/super-admin/customers': 'Platform Customers',
+  '/super-admin/warehouses': 'Warehouse & Service Areas',
+  '/super-admin/audit-reports': 'Audit Log Reports',
 };
 
 export const Header: React.FC<{
@@ -290,7 +296,8 @@ export const Header: React.FC<{
             <span>{todayFormatted}</span>
           </div>
 
-          {/* Quick Action */}
+          {/* Quick Action (Admin & Supervisor only) */}
+          {currentUser?.role !== 'super_admin' && (
           <div className="relative">
             <button
               type="button"
@@ -353,8 +360,10 @@ export const Header: React.FC<{
               </div>
             )}
           </div>
+          )}
 
-          {/* Notifications Bell */}
+          {/* Notifications Bell (Admin & Supervisor only) */}
+          {currentUser?.role !== 'super_admin' && (
           <div className="relative">
             <button
               type="button"
@@ -422,6 +431,7 @@ export const Header: React.FC<{
               </div>
             )}
           </div>
+          )}
 
           {/* User Profile & Role Switcher */}
           <div className="relative">

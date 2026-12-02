@@ -1,14 +1,46 @@
-export type UserRole = 'admin' | 'supervisor';
+export type UserRole = 'super_admin' | 'admin' | 'supervisor';
+
+export type PermissionKey =
+  | 'orders:manage'
+  | 'products:manage'
+  | 'inventory:manage'
+  | 'pricing:manage'
+  | 'vendors:manage'
+  | 'dispatch:manage'
+  | 'scheduling:manage'
+  | 'offers:manage'
+  | 'returns:manage'
+  | 'reports:view'
+  | 'notifications:send'
+  | 'settings:manage';
+
+export type FeatureKey =
+  | 'payment_gateway'
+  | 'realtime_tracking'
+  | 'delivery_scheduling'
+  | 'fast_delivery'
+  | 'warehouse_management'
+  | 'multiple_warehouses'
+  | 'dispatch_center'
+  | 'batch_assignment'
+  | 'offers_discounts'
+  | 'wallet'
+  | 'customer_notifications'
+  | 'reports_analytics';
 
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
   role: UserRole;
+  clientId?: string;
+  permissions?: PermissionKey[];
   avatar: string;
   phone: string;
   status: 'Active' | 'Inactive';
   lastLogin: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export type OrderStatus =
@@ -47,6 +79,7 @@ export interface OrderTimelineEvent {
 
 export interface Order {
   id: string;
+  clientId?: string;
   customerId: string;
   customerName: string;
   customerPhone: string;
@@ -196,6 +229,7 @@ export interface WalletTransaction {
 
 export interface Customer {
   id: string;
+  clientId?: string;
   name: string;
   phone: string;
   email: string;
@@ -333,6 +367,7 @@ export interface AppSettings {
   codEnabled: boolean;
   upiEnabled: boolean;
   cardsEnabled: boolean;
+  defaultPaymentMethod: PaymentMethod;
   emailNotifications: boolean;
   smsNotifications: boolean;
   orderAlerts: boolean;
@@ -343,6 +378,7 @@ export type RadiusUnit = 'km' | 'm';
 
 export interface Warehouse {
   id: string;
+  clientId?: string;
   warehouseName: string;
   warehouseCode: string;
   address: string;
@@ -464,4 +500,51 @@ export interface FastDeliveryEligibilityResult {
   estimatedWindowLabel: string;
   deliveryFee: number;
   remainingCapacity: number;
+}
+
+export type ClientStatus = 'Active' | 'Suspended' | 'Onboarding';
+
+export interface Client {
+  id: string;
+  name: string;
+  businessName: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  address: string;
+  city: string;
+  status: ClientStatus;
+  packageName: string;
+  createdAt: string;
+}
+
+export interface FeatureDefinition {
+  key: FeatureKey;
+  name: string;
+  description: string;
+  category: 'Commerce' | 'Logistics' | 'Growth' | 'Analytics';
+  dependsOn: FeatureKey[];
+}
+
+export interface ClientFeatureEntitlement {
+  clientId: string;
+  featureKey: FeatureKey;
+  enabled: boolean;
+  lastModifiedAt: string;
+  modifiedBy: string;
+}
+
+export interface AuditLog {
+  id: string;
+  actorId: string;
+  actorName: string;
+  actorRole: UserRole;
+  action: string;
+  module: string;
+  entityType: string;
+  entityId: string;
+  clientId?: string;
+  previousValue?: string;
+  newValue?: string;
+  timestamp: string;
 }

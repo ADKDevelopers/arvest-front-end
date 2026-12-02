@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Bell, CreditCard, Lock, Plus, Shield, Store, Truck, Users } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { UserRole } from '../../types';
+import { PaymentMethod, UserRole } from '../../types';
+import { isFeatureEnabledForClient } from '../../domain/entitlements';
 import { PageHeader } from '../../components/ui/Common';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Modal';
@@ -18,8 +19,23 @@ type SettingsSection =
   | 'Security';
 
 export const SettingsPage: React.FC = () => {
-  const { settings, updateSettings, users, addStaffUser, toggleStaffUserStatus, logout, showToast } =
-    useApp();
+  const {
+    currentUser,
+    entitlements,
+    settings,
+    updateSettings,
+    users,
+    addStaffUser,
+    toggleStaffUserStatus,
+    logout,
+    showToast,
+  } = useApp();
+
+  const onlinePaymentAllowed = isFeatureEnabledForClient(
+    currentUser?.clientId,
+    'payment_gateway',
+    entitlements
+  );
 
   const [section, setSection] = useState<SettingsSection>('General');
   const [userModal, setUserModal] = useState(false);
@@ -150,13 +166,15 @@ export const SettingsPage: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusBadge status={u.status} />
-                      <button
-                        type="button"
-                        onClick={() => toggleStaffUserStatus(u.id)}
-                        className="rounded-lg border border-[#E6EBE5] px-2.5 py-1 font-semibold text-[#174D35]"
-                      >
-                        Toggle
-                      </button>
+                      {u.role === 'supervisor' && (
+                        <button
+                          type="button"
+                          onClick={() => toggleStaffUserStatus(u.id)}
+                          className="rounded-lg border border-[#E6EBE5] px-2.5 py-1 font-semibold text-[#174D35]"
+                        >
+                          Toggle
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -221,24 +239,73 @@ export const SettingsPage: React.FC = () => {
           )}
 
           {section === 'Payments' && (
-            <div className="space-y-3">
-              <h2 className="font-display text-base font-bold text-[#17251D]">Payment Gateways</h2>
-              {[
-                { key: 'codEnabled' as const, label: 'Cash on Delivery (COD)' },
-              ].map((item) => (
-                <label
-                  key={item.key}
-                  className="flex cursor-pointer items-center justify-between rounded-xl bg-[#F7F8F3] p-3.5 text-xs font-semibold"
-                >
-                  <span>{item.label}</span>
-                  <input
-                    type="checkbox"
-                    checked={settings[item.key]}
-                    onChange={(e) => updateSettings({ [item.key]: e.target.checked })}
-                    className="h-4 w-4 accent-[#174D35]"
-                  />
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-base font-bold text-[#17251D]">Payment Gateways</h2>
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-[#174D35]">
+                  Default: {settings.defaultPaymentMethod || 'Cash on Delivery'}
+                </span>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#17251D]">
+                  Default Checkout Payment Method
                 </label>
-              ))}
+                <SelectionField
+                  value={settings.defaultPaymentMethod || 'Cash on Delivery'}
+                  onChange={(v) =>
+                    updateSettings({ defaultPaymentMethod: v as PaymentMethod })
+                  }
+                  dialogTitle="Default Payment Method"
+                  options={[
+                    { value: 'Cash on Delivery', label: 'Cash on Delivery (COD) — Default' },
+                    ...(onlinePaymentAllowed
+                      ? [
+                          { value: 'UPI', label: 'UPI (GPay, PhonePe, Paytm)' },
+                          { value: 'Card', label: 'Credit / Debit Cards' },
+                        ]
+                      : []),
+                  ]}
+                />
+              </div>
+
+              <label className="flex cursor-pointer items-center justify-between rounded-xl bg-[#F7F8F3] p-3.5 text-xs font-semibold">
+                <span>Cash on Delivery (COD)</span>
+                <input
+                  type="checkbox"
+                  checked={settings.codEnabled}
+                  onChange={(e) => updateSettings({ codEnabled: e.target.checked })}
+                  className="h-4 w-4 accent-[#174D35]"
+                />
+              </label>
+
+              {onlinePaymentAllowed ? (
+                <div className="space-y-2.5">
+                  <label className="flex cursor-pointer items-center justify-between rounded-xl bg-[#F7F8F3] p-3.5 text-xs font-semibold">
+                    <span>Online Payment — UPI (GPay, PhonePe, Paytm)</span>
+                    <input
+                      type="checkbox"
+                      checked={settings.upiEnabled}
+                      onChange={(e) => updateSettings({ upiEnabled: e.target.checked })}
+                      className="h-4 w-4 accent-[#174D35]"
+                    />
+                  </label>
+                  <label className="flex cursor-pointer items-center justify-between rounded-xl bg-[#F7F8F3] p-3.5 text-xs font-semibold">
+                    <span>Online Payment — Credit / Debit Cards</span>
+                    <input
+                      type="checkbox"
+                      checked={settings.cardsEnabled}
+                      onChange={(e) => updateSettings({ cardsEnabled: e.target.checked })}
+                      className="h-4 w-4 accent-[#174D35]"
+                    />
+                  </label>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900">
+                  Online Payment is currently disabled at the platform level. Cash on Delivery (COD)
+                  remains available for customer orders.
+                </div>
+              )}
             </div>
           )}
 
@@ -320,8 +387,7 @@ export const SettingsPage: React.FC = () => {
               onChange={(v) => setNewUser({ ...newUser, role: v as UserRole })}
               dialogTitle="Select Staff Role"
               options={[
-                { value: 'supervisor', label: 'Supervisor', description: 'Catalog, inventory, pricing & app visibility' },
-                { value: 'admin', label: 'Admin', description: 'Full operations & financial access' },
+                { value: 'supervisor', label: 'Supervisor', description: 'Catalog, inventory, pricing & app visibility (Admin accounts are managed by Super Admin)' },
               ]}
             />
           </div>

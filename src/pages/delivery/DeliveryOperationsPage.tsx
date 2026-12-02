@@ -33,6 +33,7 @@ import {
 } from '../../domain/warehouses';
 
 interface WarehouseFormState {
+  clientId: string;
   warehouseName: string;
   warehouseCode: string;
   address: string;
@@ -51,7 +52,8 @@ interface WarehouseFormState {
   description: string;
 }
 
-const EMPTY_WAREHOUSE_FORM = (): WarehouseFormState => ({
+const EMPTY_WAREHOUSE_FORM = (defaultClientId = 'CLI-001'): WarehouseFormState => ({
+  clientId: defaultClientId,
   warehouseName: '',
   warehouseCode: '',
   address: '',
@@ -73,6 +75,7 @@ const EMPTY_WAREHOUSE_FORM = (): WarehouseFormState => ({
 export const DeliveryOperationsPage: React.FC = () => {
   const {
     currentUser,
+    clients,
     orders,
     deliveryPartners,
     warehouses,
@@ -85,7 +88,7 @@ export const DeliveryOperationsPage: React.FC = () => {
     checkServiceability,
   } = useApp();
 
-  const canManageWarehouses = currentUser?.role === 'admin' || currentUser?.role === 'supervisor';
+  const canManageWarehouses = currentUser?.role === 'super_admin';
 
   // Existing active deliveries & dispatch state (preserved)
   const [assignOrderId, setAssignOrderId] = useState<string | null>(null);
@@ -98,6 +101,7 @@ export const DeliveryOperationsPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | WarehouseStatus>('All');
   const [cityFilter, setCityFilter] = useState('All');
+  const [clientFilter, setClientFilter] = useState('All');
 
   // Add / Edit Warehouse modal
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -139,6 +143,7 @@ export const DeliveryOperationsPage: React.FC = () => {
     return warehouses.filter((w) => {
       if (statusFilter !== 'All' && w.status !== statusFilter) return false;
       if (cityFilter !== 'All' && w.city !== cityFilter) return false;
+      if (clientFilter !== 'All' && (w.clientId || 'CLI-001') !== clientFilter) return false;
       if (!q) return true;
       return (
         w.warehouseName.toLowerCase().includes(q) ||
@@ -152,7 +157,7 @@ export const DeliveryOperationsPage: React.FC = () => {
 
   const openAddModal = () => {
     setEditingWarehouse(null);
-    setForm(EMPTY_WAREHOUSE_FORM());
+    setForm(EMPTY_WAREHOUSE_FORM(clients[0]?.id || 'CLI-001'));
     setFormError(null);
     setFormModalOpen(true);
   };
@@ -160,6 +165,7 @@ export const DeliveryOperationsPage: React.FC = () => {
   const openEditModal = (wh: Warehouse) => {
     setEditingWarehouse(wh);
     setForm({
+      clientId: wh.clientId || clients[0]?.id || 'CLI-001',
       warehouseName: wh.warehouseName,
       warehouseCode: wh.warehouseCode,
       address: wh.address,
@@ -227,6 +233,7 @@ export const DeliveryOperationsPage: React.FC = () => {
     }
 
     const payload: WarehouseInput = {
+      clientId: form.clientId,
       warehouseName: form.warehouseName.trim(),
       warehouseCode: form.warehouseCode.trim().toUpperCase(),
       address: form.address.trim(),
@@ -377,6 +384,18 @@ export const DeliveryOperationsPage: React.FC = () => {
               ...cities.map((c) => ({ value: c, label: c })),
             ]}
           />
+          {canManageWarehouses && (
+            <SelectionField
+              value={clientFilter}
+              onChange={(v) => setClientFilter(v)}
+              dialogTitle="Filter by Client"
+              className="h-10 w-48"
+              options={[
+                { value: 'All', label: 'All Clients' },
+                ...clients.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
+          )}
         </div>
       </div>
 
@@ -425,6 +444,7 @@ export const DeliveryOperationsPage: React.FC = () => {
               <thead className="bg-[#F7F8F3] text-xs font-semibold text-[#718078] uppercase dark:bg-[#202523]">
                 <tr>
                   <th className="px-4 py-3">Warehouse</th>
+                  {canManageWarehouses && <th className="px-4 py-3">Assigned Client</th>}
                   <th className="px-4 py-3">Address & City</th>
                   <th className="px-4 py-3">Coordinates</th>
                   <th className="px-4 py-3">Delivery Radius</th>
@@ -449,6 +469,13 @@ export const DeliveryOperationsPage: React.FC = () => {
                           {wh.warehouseCode}
                         </p>
                       </td>
+                      {canManageWarehouses && (
+                        <td className="px-4 py-3.5 text-xs font-medium text-[#174D35] dark:text-[#B7E66B]">
+                          {clients.find((c) => c.id === (wh.clientId || 'CLI-001'))?.name ||
+                            wh.clientId ||
+                            'Unassigned'}
+                        </td>
+                      )}
                       <td className="max-w-xs px-4 py-3.5 text-xs">
                         <p className="truncate font-medium text-[#17251D] dark:text-[#ECEFED]">
                           {wh.address}
@@ -611,7 +638,18 @@ export const DeliveryOperationsPage: React.FC = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#17251D] dark:text-[#ECEFED]">
+                Assigned Client / Admin *
+              </label>
+              <SelectionField
+                value={form.clientId}
+                onChange={(v) => setForm({ ...form, clientId: v })}
+                dialogTitle="Assign Client"
+                options={clients.map((c) => ({ value: c.id, label: c.name }))}
+              />
+            </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#17251D] dark:text-[#ECEFED]">
                 Warehouse Name *

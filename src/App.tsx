@@ -11,6 +11,7 @@ import {
   ForgotPasswordPage,
   LoginPage,
   ResetPasswordPage,
+  SuperAdminLoginPage,
 } from './pages/auth/AuthPages';
 
 const DashboardPage = lazy(() =>
@@ -78,6 +79,25 @@ const ReportsPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('./pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
+const SuperAdminDashboardPage = lazy(() =>
+  import('./pages/superadmin/SuperAdminDashboardPage').then((m) => ({
+    default: m.SuperAdminDashboardPage,
+  }))
+);
+const ClientsPage = lazy(() =>
+  import('./pages/superadmin/ClientsPage').then((m) => ({ default: m.ClientsPage }))
+);
+const AdminAccountsPage = lazy(() =>
+  import('./pages/superadmin/AdminAccountsPage').then((m) => ({ default: m.AdminAccountsPage }))
+);
+const FeatureManagementPage = lazy(() =>
+  import('./pages/superadmin/FeatureManagementPage').then((m) => ({
+    default: m.FeatureManagementPage,
+  }))
+);
+const AuditLogsPage = lazy(() =>
+  import('./pages/superadmin/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage }))
+);
 
 export function App() {
   return (
@@ -88,6 +108,7 @@ export function App() {
             <BrowserRouter>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/super-admin/login" element={<SuperAdminLoginPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
 
@@ -101,11 +122,69 @@ export function App() {
                 >
                   <Route index element={<DashboardPage />} />
 
+                  {/* Super Admin Routes */}
+                  <Route
+                    path="super-admin/clients"
+                    element={
+                      <ProtectedRoute allowedRoles={['super_admin']}>
+                        <ClientsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="super-admin/clients/:id"
+                    element={
+                      <ProtectedRoute allowedRoles={['super_admin']}>
+                        <ClientsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="super-admin/admins"
+                    element={
+                      <ProtectedRoute allowedRoles={['super_admin']}>
+                        <AdminAccountsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="super-admin/features"
+                    element={
+                      <ProtectedRoute allowedRoles={['super_admin']}>
+                        <FeatureManagementPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="super-admin/customers"
+                    element={
+                      <ProtectedRoute allowedRoles={['super_admin']}>
+                        <CustomersPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="super-admin/warehouses"
+                    element={
+                      <ProtectedRoute allowedRoles={['super_admin']}>
+                        <DeliveryOperationsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="super-admin/audit-reports"
+                    element={
+                      <ProtectedRoute allowedRoles={['super_admin']}>
+                        <AuditLogsPage reportMode />
+                      </ProtectedRoute>
+                    }
+                  />
+
                   {/* Admin Only Routes */}
                   <Route
                     path="orders"
                     element={
-                      <ProtectedRoute allowedRoles={['admin']}>
+                      <ProtectedRoute allowedRoles={['admin']} requiredPermission="orders:manage">
                         <OrdersPage />
                       </ProtectedRoute>
                     }
@@ -113,7 +192,7 @@ export function App() {
                   <Route
                     path="farmers"
                     element={
-                      <ProtectedRoute allowedRoles={['admin']}>
+                      <ProtectedRoute allowedRoles={['admin']} requiredPermission="vendors:manage">
                         <FarmersPage />
                       </ProtectedRoute>
                     }
@@ -121,7 +200,7 @@ export function App() {
                   <Route
                     path="customers"
                     element={
-                      <ProtectedRoute allowedRoles={['admin']}>
+                      <ProtectedRoute allowedRoles={['super_admin']}>
                         <CustomersPage />
                       </ProtectedRoute>
                     }
@@ -137,7 +216,7 @@ export function App() {
                   <Route
                     path="delivery-ops"
                     element={
-                      <ProtectedRoute allowedRoles={['admin']}>
+                      <ProtectedRoute allowedRoles={['super_admin']}>
                         <DeliveryOperationsPage />
                       </ProtectedRoute>
                     }
@@ -145,7 +224,10 @@ export function App() {
                   <Route
                     path="delivery-scheduling"
                     element={
-                      <ProtectedRoute allowedRoles={['admin', 'supervisor']}>
+                      <ProtectedRoute
+                        allowedRoles={['admin', 'supervisor']}
+                        requiredFeature="delivery_scheduling"
+                      >
                         <DeliverySchedulingPage />
                       </ProtectedRoute>
                     }
@@ -153,7 +235,11 @@ export function App() {
                   <Route
                     path="dispatch-center"
                     element={
-                      <ProtectedRoute allowedRoles={['admin']}>
+                      <ProtectedRoute
+                        allowedRoles={['admin']}
+                        requiredFeature="dispatch_center"
+                        requiredPermission="dispatch:manage"
+                      >
                         <DispatchCenterPage />
                       </ProtectedRoute>
                     }
@@ -161,7 +247,11 @@ export function App() {
                   <Route
                     path="offers"
                     element={
-                      <ProtectedRoute allowedRoles={['admin']}>
+                      <ProtectedRoute
+                        allowedRoles={['admin']}
+                        requiredFeature="offers_discounts"
+                        requiredPermission="offers:manage"
+                      >
                         <OffersPage />
                       </ProtectedRoute>
                     }
@@ -169,7 +259,7 @@ export function App() {
                   <Route
                     path="returns"
                     element={
-                      <ProtectedRoute allowedRoles={['admin']}>
+                      <ProtectedRoute allowedRoles={['admin']} requiredPermission="returns:manage">
                         <ReturnsPage />
                       </ProtectedRoute>
                     }
@@ -177,7 +267,11 @@ export function App() {
                   <Route
                     path="notifications"
                     element={
-                      <ProtectedRoute allowedRoles={['admin']}>
+                      <ProtectedRoute
+                        allowedRoles={['admin']}
+                        requiredFeature="customer_notifications"
+                        requiredPermission="notifications:send"
+                      >
                         <NotificationsPage />
                       </ProtectedRoute>
                     }
@@ -185,7 +279,7 @@ export function App() {
                   <Route
                     path="settings"
                     element={
-                      <ProtectedRoute allowedRoles={['admin']}>
+                      <ProtectedRoute allowedRoles={['admin']} requiredPermission="settings:manage">
                         <SettingsPage />
                       </ProtectedRoute>
                     }
