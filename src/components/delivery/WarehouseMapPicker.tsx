@@ -133,7 +133,7 @@ export const WarehouseMapPicker: React.FC<WarehouseMapPickerProps> = ({
     const marker = new gmaps.Marker({
       position: center,
       map,
-      draggable: interactive,
+      draggable: false,
       title: warehouseName,
     });
     markerRef.current = marker;
@@ -150,43 +150,7 @@ export const WarehouseMapPicker: React.FC<WarehouseMapPickerProps> = ({
     });
     circleRef.current = circle;
 
-    const emitPosition = (lat: number, lng: number) => {
-      if (!onChangeLocation) return;
-      const geocoder = new gmaps.Geocoder();
-      geocoder.geocode({ location: { lat, lng } }, (results, status) => {
-        if (status === 'OK' && results && results[0]) {
-          const components = results[0].address_components || [];
-          const findComp = (type: string) =>
-            components.find((c: any) => c.types?.includes(type))?.long_name || '';
-          onChangeLocation({
-            latitude: Number(lat.toFixed(6)),
-            longitude: Number(lng.toFixed(6)),
-            address: results[0].formatted_address,
-            city: findComp('locality') || findComp('administrative_area_level_2'),
-            state: findComp('administrative_area_level_1'),
-            postalCode: findComp('postal_code'),
-            country: findComp('country'),
-          });
-        } else {
-          onChangeLocation({
-            latitude: Number(lat.toFixed(6)),
-            longitude: Number(lng.toFixed(6)),
-          });
-        }
-      });
-    };
-
     if (interactive) {
-      map.addListener('click', (e: any) => {
-        if (!e?.latLng) return;
-        emitPosition(e.latLng.lat(), e.latLng.lng());
-      });
-
-      marker.addListener('dragend', (e: any) => {
-        if (!e?.latLng) return;
-        emitPosition(e.latLng.lat(), e.latLng.lng());
-      });
-
       if (gmaps.places && searchInputRef.current) {
         const ac = new gmaps.places.Autocomplete(searchInputRef.current, {
           fields: ['formatted_address', 'geometry', 'address_components'],
@@ -270,7 +234,7 @@ export const WarehouseMapPicker: React.FC<WarehouseMapPickerProps> = ({
       });
     } else {
       setGeocodeError(
-        'Google Maps API key is not configured. Click the coordinate preview or enter lat/lng manually.'
+        'Google Maps API key is not configured. Enter latitude and longitude manually.'
       );
     }
   };
@@ -290,21 +254,6 @@ export const WarehouseMapPicker: React.FC<WarehouseMapPickerProps> = ({
       x: svgSize.w / 2 + dxKm / kmPerPx,
       y: svgSize.h / 2 - dyKm / kmPerPx,
     };
-  };
-
-  const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (!interactive || !onChangeLocation) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = ((e.clientX - rect.left) / rect.width) * svgSize.w;
-    const clickY = ((e.clientY - rect.top) / rect.height) * svgSize.h;
-    const dxKm = (clickX - svgSize.w / 2) * kmPerPx;
-    const dyKm = (svgSize.h / 2 - clickY) * kmPerPx;
-    const nextLat = Math.max(-90, Math.min(90, safeLat + dyKm * degLatPerKm));
-    const nextLng = Math.max(-180, Math.min(180, safeLng + dxKm * degLngPerKm));
-    onChangeLocation({
-      latitude: Number(nextLat.toFixed(6)),
-      longitude: Number(nextLng.toFixed(6)),
-    });
   };
 
   const nearbyOverlaps = useMemo(
@@ -368,12 +317,9 @@ export const WarehouseMapPicker: React.FC<WarehouseMapPickerProps> = ({
             <span className="flex items-center gap-1.5">
               <Compass className="h-3.5 w-3.5 shrink-0" />
               {apiKey
-                ? 'Google Maps unavailable — interactive geographic radius preview active.'
+                ? 'Google Maps unavailable — geographic radius preview active.'
                 : 'Add VITE_GOOGLE_MAPS_API_KEY to enable live Google Maps tiles. Geographic coordinate & radius preview active.'}
             </span>
-            {interactive && (
-              <span className="hidden shrink-0 font-semibold sm:inline">Click map to move pin</span>
-            )}
           </div>
 
           <div
@@ -381,8 +327,7 @@ export const WarehouseMapPicker: React.FC<WarehouseMapPickerProps> = ({
           >
             <svg
               viewBox={`0 0 ${svgSize.w} ${svgSize.h}`}
-              onClick={handleSvgClick}
-              className={`h-full w-full ${interactive ? 'cursor-crosshair' : ''}`}
+              className="h-full w-full"
               role="img"
               aria-label={`Service radius map for ${warehouseName} (${safeRadius} km)`}
             >

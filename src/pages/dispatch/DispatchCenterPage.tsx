@@ -27,13 +27,18 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { DispatchSummaryCard } from '../../components/dispatch/DispatchSummaryCard';
 import { OrderQueue, OrderQueueFilter } from '../../components/dispatch/OrderQueue';
 import { DeliveryPartnerPanel } from '../../components/dispatch/DeliveryPartnerPanel';
-import { AssignmentWorkspace } from '../../components/dispatch/AssignmentWorkspace';
+import {
+  AssignmentWorkspace,
+  DispatchWorkflowStep,
+} from '../../components/dispatch/AssignmentWorkspace';
+import { SelectOrderModal } from '../../components/dispatch/SelectOrderModal';
 import { AssignmentConfirmationDialog } from '../../components/dispatch/AssignmentConfirmationDialog';
 import { AssignedOrdersTable } from '../../components/dispatch/AssignedOrdersTable';
 import { AssignmentActivityTimeline } from '../../components/dispatch/AssignmentActivityTimeline';
+import { DeliverySlot } from '../../types';
 
 export const DispatchCenterPage: React.FC = () => {
-  const { currentUser, showToast } = useApp();
+  const { currentUser, showToast, deliverySlots } = useApp();
   const { isOfflineEffective } = useNetwork();
   const prefersReduced = useReducedMotion();
 
@@ -56,7 +61,11 @@ export const DispatchCenterPage: React.FC = () => {
   const [partnerSearch, setPartnerSearch] = useState('');
 
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [selectedPartnerId, setSelectedPartnerId] = useState<string | null>(null);
+  const [workflowStep, setWorkflowStep] = useState<DispatchWorkflowStep>(1);
+  const [selectOrderModalOpen, setSelectOrderModalOpen] = useState(false);
+  const [workflowError, setWorkflowError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const [detailOrder, setDetailOrder] = useState<DispatchOrder | null>(null);
@@ -82,18 +91,46 @@ export const DispatchCenterPage: React.FC = () => {
     [partners]
   );
 
+  const activeSlots = useMemo(
+    () => deliverySlots.filter((s) => s.status === 'Active'),
+    [deliverySlots]
+  );
+
+  const slotOrderCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    orders.forEach((o) => {
+      if (o.status !== 'Assigned' && o.deliverySlotId) {
+        counts[o.deliverySlotId] = (counts[o.deliverySlotId] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [orders]);
+
+  const selectedSlot = useMemo(
+    () => activeSlots.find((s) => s.id === selectedSlotId) || null,
+    [activeSlots, selectedSlotId]
+  );
+
   const filteredQueueOrders = useMemo(() => {
     const q = orderSearch.trim().toLowerCase();
     return orders.filter((o) => {
       if (orderFilter === 'All Unassigned' && o.status === 'Assigned') return false;
       if (orderFilter !== 'All Unassigned' && o.status !== orderFilter) return false;
+      if (
+        selectedSlot &&
+        orderFilter !== 'Assigned' &&
+        o.deliverySlotId &&
+        o.deliverySlotId !== selectedSlot.id
+      ) {
+        return false;
+      }
       if (q && !o.id.toLowerCase().includes(q) && !o.customerName.toLowerCase().includes(q)) {
         return false;
       }
       if (dateFilter && o.orderDate !== dateFilter) return false;
       return true;
     });
-  }, [orders, orderFilter, orderSearch, dateFilter]);
+  }, [orders, orderFilter, selectedSlot, orderSearch, dateFilter]);
 
   const filteredPartners = useMemo(() => {
     const q = partnerSearch.trim().toLowerCase();
@@ -110,10 +147,74 @@ export const DispatchCenterPage: React.FC = () => {
     () => orders.find((o) => o.id === selectedOrderId) || null,
     [orders, selectedOrderId]
   );
+
   const selectedPartner = useMemo(
     () => partners.find((p) => p.id === selectedPartnerId) || null,
     [partners, selectedPartnerId]
   );
+
+  const handleSelectOrder = (orderId: string) => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target || target.status === 'Assigned') {
+      showToast({
+        title: 'Order is ineligible or already assigned',
+        variant: 'error',
+      });
+      return;
+    }
+    if (orderId === selectedOrderId) {
+      setWorkflowError(null);
+      return;
+    }
+    setSelectedOrderId(orderId);
+    if (target.deliverySlotId) {
+      setSelectedSlotId(target.deliverySlotId);
+    }
+    setSelectedPartnerId(null);
+    setWorkflowStep(1);
+    setWorkflowError(null);
+  };
+
+  const handleClearOrder = () => {
+    setSelectedOrderId(null);
+    setSelectedPartnerId(null);
+    setWorkflowStep(1);
+    setWorkflowError(null);
+  };
+
+  const handleSelectSlot = (slot: DeliverySlot) => {
+    if (slot.status !== 'Active') return;
+    setSelectedSlotId(slot.id);
+    if (selectedOrder && selectedOrder.deliverySlotId && selectedOrder.deliverySlotId !== slot.id) {
+      setSelectedOrderId(null);
+      setSelectedPartnerId(null);
+    } else if (selectedPartnerId) {
+      const currentPartner = partners.find((p) => p.id === selectedPartnerId);
+      if (!currentPartner || currentPartner.availability !== 'Available') {
+        setSelectedPartnerId(null);
+      }
+    }
+    setWorkflowError(null);
+  };
+
+  const handleClearSlot = () => {
+    setSelectedSlotId(null);
+    setSelectedPartnerId(null);
+    setWorkflowStep(1);
+    setWorkflowError(null);
+  };
+
+  const handleSelectPartner = (partner: DispatchPartner) => {
+    if (partner.availability !== 'Available') {
+      showToast({
+        title: `${partner.name} is currently ${partner.availability}`,
+        variant: 'error',
+      });
+      return;
+    }
+    setSelectedPartnerId(partner.id);
+    setWorkflowError(null);
+  };
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -127,7 +228,48 @@ export const DispatchCenterPage: React.FC = () => {
   };
 
   const handleConfirmAssignment = () => {
-    if (!selectedOrder || !selectedPartner) return;
+    if (isOfflineEffective) {
+      const msg = 'Cannot confirm dispatch while offline.';
+      setWorkflowError(msg);
+      showToast({ title: msg, variant: 'error' });
+      return;
+    }
+
+    const liveOrder = orders.find((o) => o.id === selectedOrderId);
+    if (!liveOrder || liveOrder.status === 'Assigned') {
+      const msg = 'Selected order is no longer eligible or has already been assigned.';
+      setWorkflowError(msg);
+      showToast({ title: msg, variant: 'error' });
+      return;
+    }
+
+    const liveSlot = activeSlots.find((s) => s.id === selectedSlotId);
+    if (!liveSlot || liveSlot.status !== 'Active') {
+      const msg = 'Please select a valid active delivery slot.';
+      setWorkflowError(msg);
+      setWorkflowStep(1);
+      showToast({ title: msg, variant: 'error' });
+      return;
+    }
+
+    if (liveOrder.deliverySlotId && liveOrder.deliverySlotId !== liveSlot.id) {
+      const msg = 'Selected order belongs to a different delivery slot.';
+      setWorkflowError(msg);
+      setWorkflowStep(1);
+      showToast({ title: msg, variant: 'error' });
+      return;
+    }
+
+    const livePartner = partners.find((p) => p.id === selectedPartnerId);
+    if (!livePartner || livePartner.availability !== 'Available') {
+      const msg = 'Selected delivery partner is unavailable. Please choose another partner.';
+      setWorkflowError(msg);
+      setSelectedPartnerId(null);
+      setWorkflowStep(2);
+      showToast({ title: msg, variant: 'error' });
+      return;
+    }
+
     const nowTime = new Date().toLocaleTimeString('en-IN', {
       hour: '2-digit',
       minute: '2-digit',
@@ -135,13 +277,14 @@ export const DispatchCenterPage: React.FC = () => {
 
     setOrders((prev) =>
       prev.map((o) =>
-        o.id === selectedOrder.id
+        o.id === liveOrder.id
           ? {
               ...o,
               status: 'Assigned',
-              assignedPartnerId: selectedPartner.id,
-              assignedPartnerName: selectedPartner.name,
+              assignedPartnerId: livePartner.id,
+              assignedPartnerName: livePartner.name,
               assignedAt: nowTime,
+              deliverySlotLabel: `${liveSlot.name} (${liveSlot.startTime} - ${liveSlot.endTime})`,
             }
           : o
       )
@@ -149,7 +292,7 @@ export const DispatchCenterPage: React.FC = () => {
 
     setPartners((prev) =>
       prev.map((p) =>
-        p.id === selectedPartner.id
+        p.id === livePartner.id
           ? { ...p, assignedOrders: p.assignedOrders + 1 }
           : p
       )
@@ -158,9 +301,9 @@ export const DispatchCenterPage: React.FC = () => {
     setActivities((prev) => [
       {
         id: `ACT-${Date.now()}`,
-        orderId: selectedOrder.id,
-        partnerId: selectedPartner.id,
-        partnerName: selectedPartner.name,
+        orderId: liveOrder.id,
+        partnerId: livePartner.id,
+        partnerName: livePartner.name,
         assignedAt: nowTime,
         assignedBy: currentUser?.name || 'Admin',
         action: 'Assigned',
@@ -169,13 +312,16 @@ export const DispatchCenterPage: React.FC = () => {
     ]);
 
     showToast({
-      title: `${selectedOrder.id} assigned to ${selectedPartner.name}`,
-      description: `Notification sent to ${selectedPartner.phone}`,
+      title: `${liveOrder.id} assigned to ${livePartner.name}`,
+      description: `Slot: ${liveSlot.name} (${liveSlot.startTime}–${liveSlot.endTime}) • Notification sent to ${livePartner.phone}`,
       variant: 'success',
     });
 
     setSelectedOrderId(null);
+    setSelectedSlotId(null);
     setSelectedPartnerId(null);
+    setWorkflowStep(1);
+    setWorkflowError(null);
   };
 
   const handleConfirmReassignment = () => {
@@ -354,10 +500,21 @@ export const DispatchCenterPage: React.FC = () => {
           {/* Assignment Workspace */}
           <AssignmentWorkspace
             selectedOrder={selectedOrder}
+            selectedSlot={selectedSlot}
             selectedPartner={selectedPartner}
-            onClearOrder={() => setSelectedOrderId(null)}
+            availableSlots={activeSlots}
+            slotOrderCounts={slotOrderCounts}
+            partners={partners}
+            currentStep={workflowStep}
+            onStepChange={setWorkflowStep}
+            onOpenOrderModal={() => setSelectOrderModalOpen(true)}
+            onClearOrder={handleClearOrder}
+            onSelectSlot={handleSelectSlot}
+            onClearSlot={handleClearSlot}
+            onSelectPartner={handleSelectPartner}
             onClearPartner={() => setSelectedPartnerId(null)}
             onAssignClick={() => setConfirmOpen(true)}
+            validationError={workflowError}
             isOffline={isOfflineEffective}
           />
 
@@ -371,7 +528,7 @@ export const DispatchCenterPage: React.FC = () => {
               <OrderQueue
                 orders={filteredQueueOrders}
                 selectedOrderId={selectedOrderId}
-                onSelectOrder={(o) => setSelectedOrderId(o.id)}
+                onSelectOrder={(o) => handleSelectOrder(o.id)}
                 filter={orderFilter}
                 onFilterChange={setOrderFilter}
                 search={orderSearch}
@@ -389,7 +546,7 @@ export const DispatchCenterPage: React.FC = () => {
               <DeliveryPartnerPanel
                 partners={filteredPartners}
                 selectedPartnerId={selectedPartnerId}
-                onSelectPartner={(p) => setSelectedPartnerId(p.id)}
+                onSelectPartner={handleSelectPartner}
                 statusFilter={partnerStatusFilter}
                 onStatusFilterChange={setPartnerStatusFilter}
                 search={partnerSearch}
@@ -415,6 +572,17 @@ export const DispatchCenterPage: React.FC = () => {
         </div>
       )}
 
+      {/* Select Order Popup */}
+      <SelectOrderModal
+        open={selectOrderModalOpen}
+        onClose={() => setSelectOrderModalOpen(false)}
+        orders={orders}
+        currentOrderId={selectedOrderId}
+        selectedSlot={selectedSlot}
+        onConfirm={handleSelectOrder}
+        loading={refreshing}
+      />
+
       {/* Confirm Assignment Dialog */}
       <AssignmentConfirmationDialog
         open={confirmOpen}
@@ -422,6 +590,7 @@ export const DispatchCenterPage: React.FC = () => {
         onConfirm={handleConfirmAssignment}
         order={selectedOrder}
         partner={selectedPartner}
+        slot={selectedSlot}
       />
 
       {/* Order Details Modal */}

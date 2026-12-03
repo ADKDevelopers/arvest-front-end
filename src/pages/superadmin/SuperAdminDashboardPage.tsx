@@ -313,7 +313,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
                   />
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: isDark ? '#98A29D' : '#718078' }} />
                   <YAxis tick={{ fontSize: 11, fill: isDark ? '#98A29D' : '#718078' }} />
-                  <Tooltip formatter={(val: number) => formatINR(val)} />
+                  <Tooltip cursor={false} formatter={(val: number) => formatINR(val)} />
                   <Bar dataKey="gross" name="Gross Value" fill="#2E8B57" radius={[6, 6, 0, 0]} />
                 </BarChart>
               ) : (
@@ -335,7 +335,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
                   />
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: isDark ? '#98A29D' : '#718078' }} />
                   <YAxis tick={{ fontSize: 11, fill: isDark ? '#98A29D' : '#718078' }} />
-                  <Tooltip formatter={(val: number) => formatINR(val)} />
+                  <Tooltip cursor={false} formatter={(val: number) => formatINR(val)} />
                   <Area
                     type="monotone"
                     dataKey="gross"

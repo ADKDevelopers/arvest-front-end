@@ -37,7 +37,7 @@ const ALL_ORDER_STATUSES: OrderStatus[] = [
 ];
 
 export const OrdersPage: React.FC = () => {
-  const { orders, deliveryPartners, updateOrderStatus, assignDeliveryPartner } = useApp();
+  const { orders, deliveryPartners, updateOrderStatus, confirmCodPaymentCollected, assignDeliveryPartner } = useApp();
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
@@ -102,10 +102,9 @@ export const OrdersPage: React.FC = () => {
         Date: o.orderDate,
         Items: o.items.length,
         AmountINR: o.finalAmount,
-        PaymentMethod: o.paymentMethod,
+        PaymentType: o.paymentMethod,
         PaymentStatus: o.paymentStatus,
         OrderStatus: o.orderStatus,
-        DeliveryPartner: o.deliveryPartnerName || 'Unassigned',
       }))
     );
   };
@@ -251,7 +250,7 @@ export const OrdersPage: React.FC = () => {
                   <th className="px-4 py-3.5">Amount</th>
                   <th className="px-4 py-3.5">Payment</th>
                   <th className="px-4 py-3.5">Order Status</th>
-                  <th className="px-4 py-3.5">Delivery Partner</th>
+                  <th className="px-4 py-3.5">Payment Type</th>
                   <th className="px-4 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
@@ -288,19 +287,11 @@ export const OrdersPage: React.FC = () => {
                       <StatusBadge status={order.orderStatus} />
                     </td>
                     <td className="px-4 py-3.5 text-xs">
-                      {order.deliveryPartnerName ? (
-                        <span className="font-medium text-[#17251D]">
-                          {order.deliveryPartnerName}
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setAssignModalOrderId(order.id)}
-                          className="rounded-lg bg-[#B7E66B]/30 px-2.5 py-1 text-[11px] font-semibold text-[#174D35] hover:bg-[#B7E66B]/60"
-                        >
-                          + Assign Partner
-                        </button>
-                      )}
+                      <span className="font-medium text-[#17251D]">
+                        {order.paymentMethod === 'Cash on Delivery'
+                          ? 'Cash on Delivery (COD)'
+                          : order.paymentMethod}
+                      </span>
                     </td>
                     <td className="px-4 py-3.5 text-right">
                       <button
@@ -439,6 +430,18 @@ export const OrdersPage: React.FC = () => {
                   <p className="mt-2 font-mono text-[11px] text-[#718078]">
                     Ref: {selectedOrder.transactionRef}
                   </p>
+                  {selectedOrder.paymentMethod === 'Cash on Delivery' &&
+                    selectedOrder.orderStatus === 'Delivered' &&
+                    selectedOrder.paymentStatus !== 'Paid' && (
+                      <button
+                        type="button"
+                        onClick={() => confirmCodPaymentCollected(selectedOrder.id)}
+                        className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#174D35] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#113B28]"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Confirm Cash Collected (Mark Paid)
+                      </button>
+                    )}
                 </div>
 
                 <div className="rounded-2xl border border-[#E6EBE5] p-4">

@@ -28,7 +28,7 @@ import {
   findOverlappingWarehouses,
   normalizeRadiusToKm,
   validateCoordinates,
-  validateRadiusKm,
+  validateRadiusInput,
   WAREHOUSE_CONFIG,
 } from '../../domain/warehouses';
 
@@ -225,12 +225,12 @@ export const DeliveryOperationsPage: React.FC = () => {
       return;
     }
 
-    const radiusKm = normalizeRadiusToKm(Number(form.radiusValue), form.radiusUnit);
-    const radErr = validateRadiusKm(radiusKm);
-    if (radErr) {
-      setFormError(radErr);
+    const radiusValidation = validateRadiusInput(Number(form.radiusValue), form.radiusUnit);
+    if (!radiusValidation.valid) {
+      setFormError(radiusValidation.error || 'Invalid delivery radius.');
       return;
     }
+    const radiusKm = radiusValidation.radiusKm;
 
     const payload: WarehouseInput = {
       clientId: form.clientId,
@@ -266,13 +266,12 @@ export const DeliveryOperationsPage: React.FC = () => {
     e.preventDefault();
     if (!radiusTarget) return;
     setRadiusError(null);
-    const km = normalizeRadiusToKm(Number(radiusInput), radiusUnit);
-    const radErr = validateRadiusKm(km);
-    if (radErr) {
-      setRadiusError(radErr);
+    const radiusValidation = validateRadiusInput(Number(radiusInput), radiusUnit);
+    if (!radiusValidation.valid) {
+      setRadiusError(radiusValidation.error || 'Invalid delivery radius.');
       return;
     }
-    const res = updateWarehouseRadius(radiusTarget.id, km);
+    const res = updateWarehouseRadius(radiusTarget.id, radiusValidation.radiusKm);
     if (!res.ok) {
       setRadiusError(res.error || 'Could not update radius.');
       return;
@@ -282,7 +281,12 @@ export const DeliveryOperationsPage: React.FC = () => {
 
   const parsedFormLat = Number(form.latitude);
   const parsedFormLng = Number(form.longitude);
-  const parsedFormRadiusKm = normalizeRadiusToKm(Number(form.radiusValue), form.radiusUnit);
+  const formCoordError =
+    form.latitude.trim() !== '' && form.longitude.trim() !== ''
+      ? validateCoordinates(parsedFormLat, parsedFormLng)
+      : 'Enter valid latitude and longitude coordinates.';
+  const formRadiusValidation = validateRadiusInput(Number(form.radiusValue), form.radiusUnit);
+  const parsedFormRadiusKm = formRadiusValidation.valid ? formRadiusValidation.radiusKm : 1;
 
   const parsedRadiusPreviewKm = normalizeRadiusToKm(Number(radiusInput), radiusUnit);
 
@@ -563,72 +567,74 @@ export const DeliveryOperationsPage: React.FC = () => {
         )}
       </div>
 
-      {/* Preserved Active Deliveries in Progress Table */}
-      <div className="overflow-hidden rounded-2xl border border-[#E6EBE5] bg-white dark:border-[#2A302D] dark:bg-[#191D1B]">
-        <div className="border-b border-[#E6EBE5] px-5 py-4 dark:border-[#2A302D]">
-          <h2 className="font-display text-base font-bold text-[#17251D] dark:text-[#ECEFED]">
-            Active Deliveries in Progress
-          </h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-[#F7F8F3] text-xs font-semibold text-[#718078] uppercase dark:bg-[#202523]">
-              <tr>
-                <th className="px-4 py-3">Order ID</th>
-                <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3">Delivery Partner</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Assigned At</th>
-                <th className="px-4 py-3">ETA</th>
-                <th className="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E6EBE5] dark:divide-[#2A302D]">
-              {activeDeliveries.map((o) => (
-                <tr key={o.id} className="hover:bg-[#F7F8F3]/60 dark:hover:bg-[#202523]/60">
-                  <td className="px-4 py-3 font-mono text-xs font-bold text-[#174D35] dark:text-[#B7E66B]">
-                    {o.id}
-                  </td>
-                  <td className="px-4 py-3 text-xs">
-                    <p className="font-semibold text-[#17251D] dark:text-[#ECEFED]">
-                      {o.customerName}
-                    </p>
-                    <p className="text-[#718078]">{o.locationArea}</p>
-                  </td>
-                  <td className="px-4 py-3 text-xs font-medium text-[#17251D] dark:text-[#ECEFED]">
-                    {o.deliveryPartnerName}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={o.orderStatus} />
-                  </td>
-                  <td className="px-4 py-3 text-xs text-[#718078]">{o.assignedAt || '—'}</td>
-                  <td className="px-4 py-3 text-xs">
-                    <span className="inline-flex items-center gap-1 font-semibold text-[#2E8B57]">
-                      <Clock className="h-3.5 w-3.5" /> {o.estimatedDeliveryTime || '30 mins'}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setAssignOrderId(o.id)}
-                      className="rounded-lg border border-[#E6EBE5] px-2.5 py-1 text-xs font-semibold text-[#174D35] hover:bg-[#F7F8F3] dark:border-[#2A302D] dark:text-[#B7E66B]"
-                    >
-                      Reassign
-                    </button>
-                  </td>
+      {/* Active Deliveries in Progress Table (hidden in Super Admin Warehouse & Radius view) */}
+      {!canManageWarehouses && (
+        <div className="overflow-hidden rounded-2xl border border-[#E6EBE5] bg-white dark:border-[#2A302D] dark:bg-[#191D1B]">
+          <div className="border-b border-[#E6EBE5] px-5 py-4 dark:border-[#2A302D]">
+            <h2 className="font-display text-base font-bold text-[#17251D] dark:text-[#ECEFED]">
+              Active Deliveries in Progress
+            </h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[#F7F8F3] text-xs font-semibold text-[#718078] uppercase dark:bg-[#202523]">
+                <tr>
+                  <th className="px-4 py-3">Order ID</th>
+                  <th className="px-4 py-3">Customer</th>
+                  <th className="px-4 py-3">Delivery Partner</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Assigned At</th>
+                  <th className="px-4 py-3">ETA</th>
+                  <th className="px-4 py-3 text-right">Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[#E6EBE5] dark:divide-[#2A302D]">
+                {activeDeliveries.map((o) => (
+                  <tr key={o.id} className="hover:bg-[#F7F8F3]/60 dark:hover:bg-[#202523]/60">
+                    <td className="px-4 py-3 font-mono text-xs font-bold text-[#174D35] dark:text-[#B7E66B]">
+                      {o.id}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      <p className="font-semibold text-[#17251D] dark:text-[#ECEFED]">
+                        {o.customerName}
+                      </p>
+                      <p className="text-[#718078]">{o.locationArea}</p>
+                    </td>
+                    <td className="px-4 py-3 text-xs font-medium text-[#17251D] dark:text-[#ECEFED]">
+                      {o.deliveryPartnerName}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={o.orderStatus} />
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#718078]">{o.assignedAt || '—'}</td>
+                    <td className="px-4 py-3 text-xs">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#2E8B57]">
+                        <Clock className="h-3.5 w-3.5" /> {o.estimatedDeliveryTime || '30 mins'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setAssignOrderId(o.id)}
+                        className="rounded-lg border border-[#E6EBE5] px-2.5 py-1 text-xs font-semibold text-[#174D35] hover:bg-[#F7F8F3] dark:border-[#2A302D] dark:text-[#B7E66B]"
+                      >
+                        Reassign
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Add / Edit Warehouse Modal */}
       <Modal
         open={formModalOpen}
         onClose={() => setFormModalOpen(false)}
         title={editingWarehouse ? `Edit ${editingWarehouse.warehouseName}` : 'Add New Warehouse'}
-        subtitle="Select warehouse location via Google Maps or manual coordinates and configure delivery radius."
+        subtitle="Enter latitude, longitude, and delivery radius in KM or Meters to calculate and preview the service area."
         size="xl"
       >
         <form onSubmit={handleSaveWarehouse} className="space-y-5">
@@ -789,7 +795,21 @@ export const DeliveryOperationsPage: React.FC = () => {
                 </label>
                 <SelectionField
                   value={form.radiusUnit}
-                  onChange={(v) => setForm({ ...form, radiusUnit: v as RadiusUnit })}
+                  onChange={(v) => {
+                    const nextUnit = v as RadiusUnit;
+                    setForm((prev) => {
+                      if (prev.radiusUnit === nextUnit) return prev;
+                      const numeric = Number(prev.radiusValue);
+                      if (!Number.isFinite(numeric) || numeric <= 0) {
+                        return { ...prev, radiusUnit: nextUnit };
+                      }
+                      const converted =
+                        nextUnit === 'm'
+                          ? String(Math.round(numeric * 1000))
+                          : String(Math.round((numeric / 1000) * 1000) / 1000);
+                      return { ...prev, radiusUnit: nextUnit, radiusValue: converted };
+                    });
+                  }}
                   dialogTitle="Radius Unit"
                   options={[
                     { value: 'km', label: 'Kilometers (km)' },
@@ -799,28 +819,24 @@ export const DeliveryOperationsPage: React.FC = () => {
               </div>
             </div>
 
-            <WarehouseMapPicker
-              latitude={parsedFormLat}
-              longitude={parsedFormLng}
-              radiusKm={Number.isFinite(parsedFormRadiusKm) ? parsedFormRadiusKm : 1}
-              warehouseName={form.warehouseName || 'New Warehouse'}
-              address={form.address}
-              otherWarehouses={warehouses.filter((w) => w.id !== editingWarehouse?.id)}
-              interactive={true}
-              heightClass="h-64"
-              onChangeLocation={(loc) =>
-                setForm((prev) => ({
-                  ...prev,
-                  latitude: String(loc.latitude),
-                  longitude: String(loc.longitude),
-                  address: loc.address ?? prev.address,
-                  city: loc.city ?? prev.city,
-                  state: loc.state ?? prev.state,
-                  postalCode: loc.postalCode ?? prev.postalCode,
-                  country: loc.country ?? prev.country,
-                }))
-              }
-            />
+            {formCoordError || !formRadiusValidation.valid ? (
+              <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-[#D94C4C]">
+                {formCoordError || formRadiusValidation.error}
+              </p>
+            ) : (
+              <p className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 text-[11px] font-medium text-[#174D35]">
+                Calculated coverage:{' '}
+                <strong className="font-mono">
+                  {formRadiusValidation.radiusKm.toFixed(2)} km (
+                  {formRadiusValidation.radiusMeters.toLocaleString()} m)
+                </strong>{' '}
+                centered at{' '}
+                <span className="font-mono">
+                  {parsedFormLat.toFixed(4)}, {parsedFormLng.toFixed(4)}
+                </span>
+              </p>
+            )}
+
           </div>
 
           {/* Optional Contact & Notes */}

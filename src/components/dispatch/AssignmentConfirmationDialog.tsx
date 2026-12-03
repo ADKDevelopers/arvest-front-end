@@ -1,6 +1,7 @@
 import React from 'react';
-import { Bike, CheckCircle2, MapPin, Package } from 'lucide-react';
+import { Bike, CalendarClock, CheckCircle2, MapPin, Package } from 'lucide-react';
 import { DispatchOrder, DispatchPartner } from '../../data/dispatchMockData';
+import { DeliverySlot } from '../../types';
 import { formatINR } from '../../utils/format';
 import { Modal } from '../ui/Modal';
 
@@ -10,6 +11,7 @@ interface AssignmentConfirmationDialogProps {
   onConfirm: () => void;
   order: DispatchOrder | null;
   partner: DispatchPartner | null;
+  slot?: DeliverySlot | null;
   isReassign?: boolean;
   previousPartnerName?: string;
 }
@@ -20,6 +22,7 @@ export const AssignmentConfirmationDialog: React.FC<AssignmentConfirmationDialog
   onConfirm,
   order,
   partner,
+  slot = null,
   isReassign = false,
   previousPartnerName,
 }) => {
@@ -54,6 +57,12 @@ export const AssignmentConfirmationDialog: React.FC<AssignmentConfirmationDialog
           <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#17251D]">
             <Package className="h-3.5 w-3.5 text-[#174D35]" /> {order.itemsCount} items
           </p>
+          {slot && (
+            <p className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#174D35]">
+              <CalendarClock className="h-3.5 w-3.5" />
+              {slot.name} ({slot.startTime} – {slot.endTime})
+            </p>
+          )}
         </div>
 
         {/* Partner Summary */}

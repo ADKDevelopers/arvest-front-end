@@ -27,6 +27,7 @@ export interface DispatchOrder {
   assignedAt?: string;
   warehouseName?: string;
   deliveryMethod?: 'Scheduled' | 'Fast';
+  deliverySlotId?: string;
   deliverySlotLabel?: string;
 }
 
@@ -75,6 +76,8 @@ export const INITIAL_DISPATCH_ORDERS: DispatchOrder[] = [
     createdAt: '09:42 AM',
     readyAt: '09:58 AM',
     orderDate: '2026-11-26',
+    deliverySlotId: 'SLOT-001',
+    deliverySlotLabel: 'Early Morning Harvest (07:00 - 09:30)',
   },
   {
     id: 'AC-2026-1049',
@@ -94,6 +97,8 @@ export const INITIAL_DISPATCH_ORDERS: DispatchOrder[] = [
     createdAt: '09:50 AM',
     readyAt: '10:04 AM',
     orderDate: '2026-11-26',
+    deliverySlotId: 'SLOT-001',
+    deliverySlotLabel: 'Early Morning Harvest (07:00 - 09:30)',
   },
   {
     id: 'AC-2026-1050',
@@ -113,6 +118,8 @@ export const INITIAL_DISPATCH_ORDERS: DispatchOrder[] = [
     createdAt: '09:55 AM',
     readyAt: '10:11 AM',
     orderDate: '2026-11-26',
+    deliverySlotId: 'SLOT-002',
+    deliverySlotLabel: 'Midday Express Window (12:00 - 14:30)',
   },
   {
     id: 'AC-2026-1051',
@@ -132,6 +139,8 @@ export const INITIAL_DISPATCH_ORDERS: DispatchOrder[] = [
     createdAt: '10:02 AM',
     readyAt: '10:18 AM',
     orderDate: '2026-11-26',
+    deliverySlotId: 'SLOT-002',
+    deliverySlotLabel: 'Midday Express Window (12:00 - 14:30)',
   },
   {
     id: 'AC-2026-1052',
@@ -150,6 +159,8 @@ export const INITIAL_DISPATCH_ORDERS: DispatchOrder[] = [
     createdAt: '10:05 AM',
     readyAt: '10:19 AM',
     orderDate: '2026-11-26',
+    deliverySlotId: 'SLOT-003',
+    deliverySlotLabel: 'Evening Fresh Slot (17:00 - 19:30)',
   },
   {
     id: 'AC-2026-1053',
@@ -169,6 +180,8 @@ export const INITIAL_DISPATCH_ORDERS: DispatchOrder[] = [
     createdAt: '10:09 AM',
     readyAt: '10:22 AM',
     orderDate: '2026-11-26',
+    deliverySlotId: 'SLOT-003',
+    deliverySlotLabel: 'Evening Fresh Slot (17:00 - 19:30)',
   },
   {
     id: 'AC-2026-1054',
@@ -188,6 +201,8 @@ export const INITIAL_DISPATCH_ORDERS: DispatchOrder[] = [
     createdAt: '10:12 AM',
     readyAt: '10:25 AM',
     orderDate: '2026-11-26',
+    deliverySlotId: 'SLOT-004',
+    deliverySlotLabel: 'Whitefield Morning Drop (08:00 - 10:30)',
   },
   {
     id: 'AC-2026-1055',
@@ -206,6 +221,8 @@ export const INITIAL_DISPATCH_ORDERS: DispatchOrder[] = [
     createdAt: '10:15 AM',
     readyAt: '10:28 AM',
     orderDate: '2026-11-26',
+    deliverySlotId: 'SLOT-005',
+    deliverySlotLabel: 'Whitefield Evening Drop (16:30 - 19:00)',
   },
   {
     id: 'AC-2026-1056',
@@ -225,6 +242,8 @@ export const INITIAL_DISPATCH_ORDERS: DispatchOrder[] = [
     createdAt: '10:18 AM',
     readyAt: '10:30 AM',
     orderDate: '2026-11-26',
+    deliverySlotId: 'SLOT-001',
+    deliverySlotLabel: 'Early Morning Harvest (07:00 - 09:30)',
   },
   {
     id: 'AC-2026-1057',
@@ -244,6 +263,8 @@ export const INITIAL_DISPATCH_ORDERS: DispatchOrder[] = [
     createdAt: '10:20 AM',
     readyAt: '10:32 AM',
     orderDate: '2026-11-26',
+    deliverySlotId: 'SLOT-003',
+    deliverySlotLabel: 'Evening Fresh Slot (17:00 - 19:30)',
   },
   {
     id: 'AC-2026-1045',

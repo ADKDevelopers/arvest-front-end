@@ -108,6 +108,7 @@ interface AppContextValue {
   logout: () => void;
 
   updateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  confirmCodPaymentCollected: (orderId: string) => void;
   assignDeliveryPartner: (orderId: string, partnerId: string) => void;
 
   addProduct: (product: Omit<Product, 'id' | 'salesCount' | 'revenueGenerated' | 'lastUpdated'>) => void;
@@ -317,7 +318,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return {
           ...o,
           orderStatus: status,
-          paymentStatus: status === 'Refunded' ? 'Refunded' : status === 'Delivered' ? 'Paid' : o.paymentStatus,
+          paymentStatus:
+            status === 'Refunded'
+              ? 'Refunded'
+              : status === 'Delivered'
+                ? 'Paid'
+                : o.paymentStatus,
           timeline: advanceOrderTimeline(o.timeline, status, nowLabel),
         };
       })
@@ -329,6 +335,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       actor: currentUser?.name || 'Admin',
     });
     showToast({ title: `Order ${orderId} marked as ${status}`, variant: 'success' });
+  };
+
+  const confirmCodPaymentCollected = (orderId: string) => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return;
+    if (target.paymentMethod !== 'Cash on Delivery') {
+      showToast({ title: 'Only Cash on Delivery orders require COD confirmation', variant: 'error' });
+      return;
+    }
+    if (target.orderStatus !== 'Delivered') {
+      showToast({ title: 'Order must be Delivered before confirming COD payment', variant: 'error' });
+      return;
+    }
+    if (target.paymentStatus === 'Paid') {
+      showToast({ title: 'Payment is already marked as Paid', variant: 'info' });
+      return;
+    }
+    const nowLabel = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (o.id !== orderId) return o;
+        return {
+          ...o,
+          paymentStatus: 'Paid',
+          timeline: [
+            ...o.timeline,
+            {
+              status: 'Delivered',
+              label: 'COD Cash Collected (Confirmed by Admin)',
+              timestamp: nowLabel,
+              completed: true,
+              note: `Confirmed by ${currentUser?.name || 'Admin'}`,
+            },
+          ],
+        };
+      })
+    );
+    pushActivity({
+      type: 'order',
+      title: `COD payment confirmed for #${orderId}`,
+      description: `Marked Paid by ${currentUser?.name || 'Admin'}`,
+      actor: currentUser?.name || 'Admin',
+    });
+    showToast({
+      title: 'COD Payment Confirmed',
+      description: `Order ${orderId} payment status updated to Paid.`,
+      variant: 'success',
+    });
   };
 
   const assignDeliveryPartner = (orderId: string, partnerId: string) => {
@@ -1166,7 +1220,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           error: `Minimum order value for "${slot.name}" is ₹${slot.minOrderValue}.`,
         };
       }
-      deliveryFee = slot.deliveryFee;
+      deliveryFee =
+        slot.deliveryFee > 0
+          ? slot.deliveryFee
+          : settings.deliveryCharge +
+            Math.round((serviceability.distanceKm ?? 0) * (settings.deliveryChargePerKm || 0));
       slotLabel = `${slot.name} (${formatTime12h(slot.startTime)} – ${formatTime12h(slot.endTime)})`;
     }
 
@@ -1184,7 +1242,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       discount: 0,
       finalAmount: params.orderAmount + deliveryFee,
       paymentMethod: chosenPayment,
-      paymentStatus: chosenPayment === 'Cash on Delivery' ? 'Pending' : 'Paid',
+      paymentStatus: 'Pending',
       transactionRef: `TXN-${Date.now().toString().slice(-6)}`,
       orderStatus: 'Confirmed',
       warehouseId: wh.id,
@@ -1432,6 +1490,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loginAsRole,
         logout,
         updateOrderStatus,
+        confirmCodPaymentCollected,
         assignDeliveryPartner,
         addProduct,
         updateProduct,

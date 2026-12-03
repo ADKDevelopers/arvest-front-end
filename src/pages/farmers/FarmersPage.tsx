@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, Eye, MapPin, Phone, Plus, RotateCcw, Store, Trash2 } from 'lucide-react';
+import { Calendar, Eye, MapPin, Pencil, Phone, Plus, RotateCcw, Store, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Farmer, ProductUnit, QualityGrade, VendorProductSupply } from '../../types';
 import { formatDate, formatINR } from '../../utils/format';
 import { PageHeader, SearchInput } from '../../components/ui/Common';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Modal';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { NumericInput } from '../../components/ui/NumericInput';
 import { SelectionField } from '../../components/ui/SearchableSelectionDialog';
 import { filterVendors, VendorDatePreset } from '../../domain/vendors';
@@ -29,6 +30,20 @@ const EMPTY_SUPPLY_ITEM = (): VendorProductSupply => ({
   qualityGrade: 'Grade A',
 });
 
+const EMPTY_VENDOR_FORM = () => ({
+  name: '',
+  phone: '',
+  email: '',
+  address: '',
+  village: '',
+  district: '',
+  state: 'Karnataka',
+  pincode: '',
+  bankAccountMasked: '',
+  ifscCode: '',
+  farmerIdNumber: '',
+});
+
 export const FarmersPage: React.FC = () => {
   const { farmers, products, addFarmer, updateFarmer } = useApp();
   const [search, setSearch] = useState('');
@@ -36,23 +51,19 @@ export const FarmersPage: React.FC = () => {
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
 
-  const [selectedVendor, setSelectedVendor] = useState<Farmer | null>(null);
-  const [addOpen, setAddOpen] = useState(false);
+  const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
+  const [confirmToggleVendor, setConfirmToggleVendor] = useState<Farmer | null>(null);
+  const [vendorModalOpen, setVendorModalOpen] = useState(false);
+  const [editingVendor, setEditingVendor] = useState<Farmer | null>(null);
+  const [formError, setFormError] = useState('');
 
-  const [form, setForm] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    address: '',
-    village: '',
-    district: '',
-    state: 'Karnataka',
-    pincode: '',
-    bankAccountMasked: '',
-    ifscCode: '',
-    farmerIdNumber: '',
-  });
+  const [form, setForm] = useState(EMPTY_VENDOR_FORM);
   const [supplies, setSupplies] = useState<VendorProductSupply[]>([EMPTY_SUPPLY_ITEM()]);
+
+  const selectedVendor = useMemo(
+    () => farmers.find((f) => f.id === selectedVendorId) || null,
+    [farmers, selectedVendorId]
+  );
 
   const filtered = useMemo(
     () =>
@@ -79,35 +90,81 @@ export const FarmersPage: React.FC = () => {
     setSupplies((prev) => prev.map((item, i) => (i === idx ? { ...item, ...patch } : item)));
   };
 
-  const handleAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.name || !form.phone || !form.village) return;
-    const validSupplies = supplies.filter((s) => s.productName.trim().length > 0);
-    addFarmer({
-      ...form,
-      bankAccountMasked: form.bankAccountMasked || 'XXXX XXXX 0000',
-      ifscCode: form.ifscCode || 'SBIN0000001',
-      farmerIdNumber: form.farmerIdNumber || `KA-VND-${Math.floor(10000 + Math.random() * 90000)}`,
-      avatar:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
-      status: 'Active',
-      suppliedProducts: validSupplies,
-    });
-    setAddOpen(false);
-    setForm({
-      name: '',
-      phone: '',
-      email: '',
-      address: '',
-      village: '',
-      district: '',
-      state: 'Karnataka',
-      pincode: '',
-      bankAccountMasked: '',
-      ifscCode: '',
-      farmerIdNumber: '',
-    });
+  const resetVendorForm = () => {
+    setForm(EMPTY_VENDOR_FORM());
     setSupplies([EMPTY_SUPPLY_ITEM()]);
+    setFormError('');
+  };
+
+  const openAdd = () => {
+    setEditingVendor(null);
+    resetVendorForm();
+    setVendorModalOpen(true);
+  };
+
+  const openEdit = (vendor: Farmer) => {
+    setEditingVendor(vendor);
+    setForm({
+      name: vendor.name,
+      phone: vendor.phone,
+      email: vendor.email || '',
+      address: vendor.address || '',
+      village: vendor.village || '',
+      district: vendor.district || '',
+      state: vendor.state || 'Karnataka',
+      pincode: vendor.pincode || '',
+      bankAccountMasked: vendor.bankAccountMasked || '',
+      ifscCode: vendor.ifscCode || '',
+      farmerIdNumber: vendor.farmerIdNumber || '',
+    });
+    setSupplies(
+      vendor.suppliedProducts && vendor.suppliedProducts.length > 0
+        ? vendor.suppliedProducts.map((s) => ({ ...s }))
+        : [EMPTY_SUPPLY_ITEM()]
+    );
+    setFormError('');
+    setVendorModalOpen(true);
+  };
+
+  const closeVendorModal = () => {
+    setVendorModalOpen(false);
+    setEditingVendor(null);
+    resetVendorForm();
+  };
+
+  const handleSaveVendor = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim() || !form.phone.trim() || !form.district.trim()) {
+      setFormError('Vendor Name, Phone, and District are required.');
+      return;
+    }
+    const validSupplies = supplies.filter((s) => s.productName.trim().length > 0);
+    if (editingVendor) {
+      updateFarmer(editingVendor.id, {
+        ...form,
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        village: form.village.trim() || undefined,
+        district: form.district.trim(),
+        suppliedProducts: validSupplies,
+      });
+    } else {
+      addFarmer({
+        ...form,
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        village: form.village.trim() || undefined,
+        district: form.district.trim(),
+        bankAccountMasked: form.bankAccountMasked || 'XXXX XXXX 0000',
+        ifscCode: form.ifscCode || 'SBIN0000001',
+        farmerIdNumber: form.farmerIdNumber || `KA-VND-${Math.floor(10000 + Math.random() * 90000)}`,
+        avatar:
+          'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
+        status: 'Active',
+        suppliedProducts: validSupplies,
+      });
+    }
+    closeVendorModal();
   };
 
   return (
@@ -118,7 +175,7 @@ export const FarmersPage: React.FC = () => {
         actions={
           <button
             type="button"
-            onClick={() => setAddOpen(true)}
+            onClick={openAdd}
             className="neu-btn-primary inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold"
           >
             <Plus className="h-4 w-4 text-[#B7E66B]" /> Add Vendor
@@ -192,11 +249,9 @@ export const FarmersPage: React.FC = () => {
           <table className="w-full text-left text-sm">
             <thead className="bg-[#F7F8F3] text-xs font-semibold text-[#718078] uppercase">
               <tr>
-                <th className="px-4 py-3.5">Vendor</th>
-                <th className="px-4 py-3.5">Phone</th>
-                <th className="px-4 py-3.5">Village / Location</th>
-                <th className="px-4 py-3.5">Registered</th>
-                <th className="px-4 py-3.5">Vendor Products</th>
+                <th className="px-4 py-3.5">ID</th>
+                <th className="px-4 py-3.5">Name</th>
+                <th className="px-4 py-3.5">Products</th>
                 <th className="px-4 py-3.5">Total Supply</th>
                 <th className="px-4 py-3.5">Status</th>
                 <th className="px-4 py-3.5 text-right">Actions</th>
@@ -208,6 +263,9 @@ export const FarmersPage: React.FC = () => {
                 const supplyCount = (f.suppliedProducts?.length || 0) + catalogCount;
                 return (
                   <tr key={f.id} className="hover:bg-[#F7F8F3]/60">
+                    <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#718078]">
+                      {f.id}
+                    </td>
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-3">
                         <img
@@ -215,18 +273,8 @@ export const FarmersPage: React.FC = () => {
                           alt={f.name}
                           className="h-9 w-9 rounded-full object-cover"
                         />
-                        <div>
-                          <p className="text-xs font-bold text-[#17251D]">{f.name}</p>
-                          <p className="font-mono text-[11px] text-[#718078]">{f.id}</p>
-                        </div>
+                        <p className="text-xs font-bold text-[#17251D]">{f.name}</p>
                       </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-[#17251D]">{f.phone}</td>
-                    <td className="px-4 py-3.5 text-xs text-[#718078]">
-                      {f.village}, {f.district}
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-[#718078]">
-                      {formatDate(f.joinedDate)}
                     </td>
                     <td className="px-4 py-3.5 font-mono text-xs font-semibold">
                       {supplyCount} SKUs
@@ -241,21 +289,21 @@ export const FarmersPage: React.FC = () => {
                       <div className="inline-flex gap-1.5">
                         <button
                           type="button"
-                          onClick={() =>
-                            updateFarmer(f.id, {
-                              status: f.status === 'Active' ? 'Inactive' : 'Active',
-                            })
-                          }
-                          className="rounded-lg border border-[#E6EBE5] px-2.5 py-1.5 text-xs font-semibold text-[#718078] hover:text-[#17251D]"
+                          onClick={() => setSelectedVendorId(f.id)}
+                          className="inline-flex items-center justify-center rounded-lg border border-[#E6EBE5] p-1.5 text-[#174D35] hover:bg-[#F7F8F3]"
+                          aria-label={`View ${f.name}`}
+                          title="View Details"
                         >
-                          {f.status === 'Active' ? 'Deactivate' : 'Activate'}
+                          <Eye className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => setSelectedVendor(f)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#E6EBE5] px-2.5 py-1.5 text-xs font-semibold text-[#174D35] hover:bg-[#F7F8F3]"
+                          onClick={() => openEdit(f)}
+                          className="inline-flex items-center justify-center rounded-lg border border-[#E6EBE5] p-1.5 text-[#718078] hover:bg-[#F7F8F3] hover:text-[#17251D]"
+                          aria-label={`Edit ${f.name}`}
+                          title="Edit Vendor"
                         >
-                          <Eye className="h-3.5 w-3.5" /> Details
+                          <Pencil className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </td>
@@ -270,11 +318,11 @@ export const FarmersPage: React.FC = () => {
       {/* Vendor Details Modal */}
       <Modal
         open={Boolean(selectedVendor)}
-        onClose={() => setSelectedVendor(null)}
+        onClose={() => setSelectedVendorId(null)}
         title={selectedVendor ? `Vendor Details — ${selectedVendor.name}` : ''}
         subtitle={
           selectedVendor
-            ? `${selectedVendor.village}, ${selectedVendor.district}, ${selectedVendor.state} ${
+            ? `${[selectedVendor.village, selectedVendor.district, selectedVendor.state].filter(Boolean).join(', ')} ${
                 selectedVendor.pincode ? `(${selectedVendor.pincode})` : ''
               }`
             : ''
@@ -382,19 +430,55 @@ export const FarmersPage: React.FC = () => {
                 {selectedVendor.ifscCode})
               </p>
             </div>
+
+            <div className="flex items-center justify-between border-t border-[#E6EBE5] pt-4">
+              <div className="flex items-center gap-2 text-xs text-[#718078]">
+                <span>Current Status:</span>
+                <StatusBadge status={selectedVendor.status} />
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmToggleVendor(selectedVendor)}
+                  className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                    selectedVendor.status === 'Active'
+                      ? 'border border-rose-200 bg-rose-50 text-[#D94C4C] hover:bg-rose-100'
+                      : 'border border-emerald-200 bg-emerald-50 text-[#174D35] hover:bg-emerald-100'
+                  }`}
+                >
+                  {selectedVendor.status === 'Active' ? 'Deactivate' : 'Activate'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedVendorId(null)}
+                  className="rounded-xl border border-[#E6EBE5] px-4 py-2 text-xs font-semibold text-[#718078] hover:text-[#17251D]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </Modal>
 
-      {/* Add Vendor Modal */}
+      {/* Add / Edit Vendor Modal */}
       <Modal
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        title="Add Vendor"
-        subtitle="Register a partner vendor with personal details and multi-product supply grading."
+        open={vendorModalOpen}
+        onClose={closeVendorModal}
+        title={editingVendor ? `Edit Vendor — ${editingVendor.name}` : 'Add Vendor'}
+        subtitle={
+          editingVendor
+            ? 'Update partner vendor details and product supply grading.'
+            : 'Register a partner vendor with personal details and multi-product supply grading.'
+        }
         size="lg"
       >
-        <form onSubmit={handleAdd} className="space-y-5">
+        <form onSubmit={handleSaveVendor} className="space-y-5">
+          {formError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-[#D94C4C]">
+              {formError}
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold">Vendor Name *</label>
@@ -424,17 +508,17 @@ export const FarmersPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">Village *</label>
+              <label className="mb-1 block text-xs font-semibold">Village (Optional)</label>
               <input
-                required
                 value={form.village}
                 onChange={(e) => setForm({ ...form, village: e.target.value })}
                 className="neu-inset h-10 w-full rounded-xl px-3 text-xs"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">District</label>
+              <label className="mb-1 block text-xs font-semibold">District *</label>
               <input
+                required
                 value={form.district}
                 onChange={(e) => setForm({ ...form, district: e.target.value })}
                 className="neu-inset h-10 w-full rounded-xl px-3 text-xs"
@@ -576,7 +660,7 @@ export const FarmersPage: React.FC = () => {
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={() => setAddOpen(false)}
+              onClick={closeVendorModal}
               className="rounded-xl border border-[#E6EBE5] px-4 py-2 text-xs font-semibold"
             >
               Cancel
@@ -585,11 +669,35 @@ export const FarmersPage: React.FC = () => {
               type="submit"
               className="neu-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
             >
-              <Store className="h-4 w-4 text-[#B7E66B]" /> Save Vendor
+              <Store className="h-4 w-4 text-[#B7E66B]" /> {editingVendor ? 'Update Vendor' : 'Save Vendor'}
             </button>
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(confirmToggleVendor)}
+        title={
+          confirmToggleVendor?.status === 'Active'
+            ? `Deactivate ${confirmToggleVendor.name}?`
+            : `Activate ${confirmToggleVendor?.name}?`
+        }
+        description={
+          confirmToggleVendor?.status === 'Active'
+            ? 'Deactivating this vendor will mark them as Inactive in procurement and vendor listings.'
+            : 'Activating this vendor will restore their Active status for procurement.'
+        }
+        confirmLabel={confirmToggleVendor?.status === 'Active' ? 'Deactivate' : 'Activate'}
+        variant={confirmToggleVendor?.status === 'Active' ? 'danger' : 'primary'}
+        onClose={() => setConfirmToggleVendor(null)}
+        onConfirm={() => {
+          if (!confirmToggleVendor) return;
+          updateFarmer(confirmToggleVendor.id, {
+            status: confirmToggleVendor.status === 'Active' ? 'Inactive' : 'Active',
+          });
+          setConfirmToggleVendor(null);
+        }}
+      />
     </div>
   );
 };

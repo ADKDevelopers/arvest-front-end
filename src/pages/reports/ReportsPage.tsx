@@ -25,8 +25,7 @@ type ReportTab =
   | 'Inventory'
   | 'Delivery Partners'
   | 'Vendor Supply'
-  | 'Returns & Refunds'
-  | 'Customer Growth';
+  | 'Returns & Refunds';
 
 const ALL_TABS: ReportTab[] = [
   'Daily Sales',
@@ -37,7 +36,6 @@ const ALL_TABS: ReportTab[] = [
   'Delivery Partners',
   'Vendor Supply',
   'Returns & Refunds',
-  'Customer Growth',
 ];
 
 export const ReportsPage: React.FC = () => {
@@ -183,12 +181,12 @@ export const ReportsPage: React.FC = () => {
           </h3>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              {activeTab === 'Monthly Revenue' || activeTab === 'Customer Growth' ? (
+              {activeTab === 'Monthly Revenue' ? (
                 <LineChart data={REVENUE_CHART_DATA.monthly}>
                   <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                   <XAxis dataKey="label" tick={{ fontSize: 11, fill: tickColor }} />
                   <YAxis tick={{ fontSize: 11, fill: tickColor }} />
-                  <Tooltip contentStyle={tooltipStyle} />
+                  <Tooltip cursor={false} contentStyle={tooltipStyle} />
                   <Line
                     type="monotone"
                     dataKey="revenue"
@@ -205,7 +203,7 @@ export const ReportsPage: React.FC = () => {
                     tickFormatter={(v: string) => v.split(' ').slice(-1)[0]}
                   />
                   <YAxis tick={{ fontSize: 11, fill: tickColor }} />
-                  <Tooltip contentStyle={tooltipStyle} />
+                  <Tooltip cursor={false} contentStyle={tooltipStyle} />
                   <Bar dataKey="salesCount" name="Units Sold" fill="#2E8B57" radius={[6, 6, 0, 0]} />
                 </BarChart>
               )}

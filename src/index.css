@@ -313,3 +313,16 @@ html.dark .recharts-tooltip-item-value {
   width: 0;
   height: 0;
 }
+
+/* Remove unwanted Recharts hover cursor/bar shadows globally while keeping tooltips */
+.recharts-tooltip-cursor,
+.recharts-rectangle.recharts-tooltip-cursor {
+  fill: transparent !important;
+  stroke: transparent !important;
+  opacity: 0 !important;
+}
+
+.recharts-bar-rectangle:hover,
+.recharts-sector:hover {
+  filter: none !important;
+}

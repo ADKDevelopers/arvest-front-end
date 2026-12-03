@@ -10,12 +10,19 @@ import { ProductUnit } from '../../types';
 import { calculateMargin, formatINR } from '../../utils/format';
 import { PageHeader } from '../../components/ui/Common';
 import { SelectionField } from '../../components/ui/SearchableSelectionDialog';
+import { ImageUploadField } from '../../components/ui/ImageUploadField';
 
 const productSchema = z.object({
   name: z.string().min(2, 'Product name is required'),
   sku: z.string().min(2, 'SKU is required'),
   description: z.string().min(10, 'Provide a short product description'),
-  imageUrl: z.string().url('Enter a valid image URL'),
+  imageUrl: z
+    .string()
+    .min(1, 'Product image is required')
+    .refine(
+      (v) => v.startsWith('data:image/') || /^https?:\/\//i.test(v) || v.startsWith('/'),
+      'Upload a valid image file (JPG, PNG, or WebP)'
+    ),
   categoryId: z.string().min(1),
   farmerId: z.string().min(1),
   purchasePrice: z.coerce.number().min(1, 'Must be > 0'),
@@ -213,14 +220,17 @@ export const ProductFormPage: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#17251D]">
-                  Product Image URL
-                </label>
-                <input
-                  {...register('imageUrl')}
-                  className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3.5 text-xs focus:border-[#174D35] focus:outline-none"
+              <div className="sm:col-span-2">
+                <ImageUploadField
+                  label="Product Image *"
+                  value={watchImage || ''}
+                  onChange={(val) =>
+                    setValue('imageUrl', val, { shouldDirty: true, shouldValidate: true })
+                  }
                 />
+                {errors.imageUrl && (
+                  <p className="mt-1 text-xs text-[#D94C4C]">{errors.imageUrl.message}</p>
+                )}
               </div>
 
               <div className="sm:col-span-2">
@@ -330,11 +340,17 @@ export const ProductFormPage: React.FC = () => {
             <p className="text-xs font-bold tracking-wider text-[#718078] uppercase">
               Live Margin & Image Preview
             </p>
-            <img
-              src={watchImage}
-              alt="Preview"
-              className="mt-3 h-44 w-full rounded-xl border border-[#E6EBE5] object-cover"
-            />
+            {watchImage ? (
+              <img
+                src={watchImage}
+                alt="Preview"
+                className="mt-3 h-44 w-full rounded-xl border border-[#E6EBE5] object-cover"
+              />
+            ) : (
+              <div className="mt-3 flex h-44 w-full items-center justify-center rounded-xl border border-dashed border-[#E6EBE5] bg-[#F7F8F3] text-xs text-[#718078]">
+                No image selected
+              </div>
+            )}
             <div className="mt-4 space-y-2 rounded-xl bg-[#F7F8F3] p-4 text-xs">
               <div className="flex justify-between">
                 <span className="text-[#718078]">Profit per unit</span>

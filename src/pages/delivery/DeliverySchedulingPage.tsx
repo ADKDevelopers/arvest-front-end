@@ -843,13 +843,13 @@ export const DeliverySchedulingPage: React.FC = () => {
         </form>
       )}
 
-      {/* Create / Edit Slot Modal */}
+      {/* Create / Edit Slot Modal — Slot Name, Start Time, End Time, Applicable Days only */}
       <Modal
         open={slotModalOpen}
         onClose={() => setSlotModalOpen(false)}
         title={editingSlot ? `Edit Slot — ${editingSlot.name}` : 'Create Delivery Slot'}
-        subtitle="Configure warehouse assignment, time window, capacity, and cutoff rules."
-        size="lg"
+        subtitle="Configure slot name, delivery time window, and applicable weekdays."
+        size="md"
       >
         <form onSubmit={handleSaveSlot} className="space-y-4">
           {slotError && (
@@ -858,31 +858,17 @@ export const DeliverySchedulingPage: React.FC = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold">Slot Name *</label>
-              <input
-                value={slotForm.name}
-                onChange={(e) => setSlotForm({ ...slotForm, name: e.target.value })}
-                placeholder="e.g., Morning Delivery"
-                className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 text-xs dark:border-[#2A302D] dark:bg-[#141816]"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold">Assigned Warehouse *</label>
-              <SelectionField
-                value={slotForm.warehouseId}
-                onChange={(v) => setSlotForm({ ...slotForm, warehouseId: v })}
-                dialogTitle="Assign Warehouse"
-                options={warehouses.map((w) => ({
-                  value: w.id,
-                  label: `${w.warehouseName} (${w.warehouseCode})`,
-                }))}
-              />
-            </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold">Slot Name *</label>
+            <input
+              value={slotForm.name}
+              onChange={(e) => setSlotForm({ ...slotForm, name: e.target.value })}
+              placeholder="e.g., Morning Delivery"
+              className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 text-xs dark:border-[#2A302D] dark:bg-[#141816]"
+            />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold">Start Time *</label>
               <input
@@ -898,67 +884,6 @@ export const DeliverySchedulingPage: React.FC = () => {
                 type="time"
                 value={slotForm.endTime}
                 onChange={(e) => setSlotForm({ ...slotForm, endTime: e.target.value })}
-                className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 font-mono text-xs dark:border-[#2A302D] dark:bg-[#141816]"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold">Slot Type</label>
-              <SelectionField
-                value={slotForm.slotType}
-                onChange={(v) => setSlotForm({ ...slotForm, slotType: v as DeliverySlotType })}
-                dialogTitle="Slot Type"
-                options={[
-                  { value: 'Morning', label: 'Morning' },
-                  { value: 'Afternoon', label: 'Afternoon' },
-                  { value: 'Evening', label: 'Evening' },
-                  { value: 'Night', label: 'Night' },
-                  { value: 'Custom', label: 'Custom' },
-                ]}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold">Capacity *</label>
-              <NumericInput
-                value={slotForm.capacity === '' ? '' : Number(slotForm.capacity)}
-                onChange={(v) => setSlotForm({ ...slotForm, capacity: v === '' ? '' : String(v) })}
-                className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 font-mono text-xs dark:border-[#2A302D] dark:bg-[#141816]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-xs font-semibold">Cutoff (mins before)</label>
-              <NumericInput
-                value={
-                  slotForm.cutoffMinutesBefore === '' ? '' : Number(slotForm.cutoffMinutesBefore)
-                }
-                onChange={(v) =>
-                  setSlotForm({
-                    ...slotForm,
-                    cutoffMinutesBefore: v === '' ? '' : String(v),
-                  })
-                }
-                className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 font-mono text-xs dark:border-[#2A302D] dark:bg-[#141816]"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold">Delivery Fee (₹)</label>
-              <NumericInput
-                value={slotForm.deliveryFee === '' ? '' : Number(slotForm.deliveryFee)}
-                onChange={(v) =>
-                  setSlotForm({ ...slotForm, deliveryFee: v === '' ? '' : String(v) })
-                }
-                className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 font-mono text-xs dark:border-[#2A302D] dark:bg-[#141816]"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold">Min Order Value (₹)</label>
-              <NumericInput
-                value={slotForm.minOrderValue === '' ? '' : Number(slotForm.minOrderValue)}
-                onChange={(v) =>
-                  setSlotForm({ ...slotForm, minOrderValue: v === '' ? '' : String(v) })
-                }
                 className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 font-mono text-xs dark:border-[#2A302D] dark:bg-[#141816]"
               />
             </div>

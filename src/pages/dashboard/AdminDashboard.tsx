@@ -251,6 +251,7 @@ export const AdminDashboard: React.FC = () => {
                       tickFormatter={(v) => (v >= 100000 ? `${(v / 100000).toFixed(1)}L` : `${v / 1000}k`)}
                     />
                     <Tooltip
+                      cursor={false}
                       contentStyle={tooltipStyle}
                       itemStyle={tooltipItemStyle}
                       labelStyle={tooltipItemStyle}
@@ -286,7 +287,7 @@ export const AdminDashboard: React.FC = () => {
                     <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: tickColor }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fontSize: 11, fill: tickColor }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={tooltipStyle} />
+                    <Tooltip cursor={false} contentStyle={tooltipStyle} />
                     <Bar dataKey="orders" name="Orders" fill="#2E8B57" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -318,7 +319,7 @@ export const AdminDashboard: React.FC = () => {
                         <Cell key={index} fill={entry.color} />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={tooltipStyle} itemStyle={tooltipItemStyle} />
+                    <Tooltip cursor={false} contentStyle={tooltipStyle} itemStyle={tooltipItemStyle} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>

@@ -6,8 +6,10 @@ import {
 } from '../types';
 
 export const WAREHOUSE_CONFIG = {
-  minRadiusKm: 0.5,
+  minRadiusKm: 0.1,
   maxRadiusKm: 100,
+  minRadiusMeters: 100,
+  maxRadiusMeters: 100000,
   earthRadiusKm: 6371.0088,
 } as const;
 
@@ -38,7 +40,85 @@ export function calculateDistanceKm(
 export function normalizeRadiusToKm(value: number, unit: RadiusUnit): number {
   if (!Number.isFinite(value)) return NaN;
   const km = unit === 'm' ? value / 1000 : value;
-  return Math.round(km * 100) / 100;
+  return Math.round(km * 1000) / 1000;
+}
+
+export interface RadiusValidationResult {
+  valid: boolean;
+  radiusKm: number;
+  radiusMeters: number;
+  error: string | null;
+}
+
+/**
+ * Validates a warehouse delivery radius in either kilometers ('km') or meters ('m')
+ * based on the selected unit and returns normalized km and meter values.
+ */
+export function validateRadiusInput(
+  rawValue: number,
+  unit: RadiusUnit
+): RadiusValidationResult {
+  if (!Number.isFinite(rawValue) || rawValue <= 0) {
+    return {
+      valid: false,
+      radiusKm: NaN,
+      radiusMeters: NaN,
+      error:
+        unit === 'm'
+          ? 'Delivery radius must be greater than 0 meters.'
+          : 'Delivery radius must be greater than 0 km.',
+    };
+  }
+
+  if (unit === 'm') {
+    if (rawValue < WAREHOUSE_CONFIG.minRadiusMeters) {
+      return {
+        valid: false,
+        radiusKm: NaN,
+        radiusMeters: rawValue,
+        error: `Delivery radius must be at least ${WAREHOUSE_CONFIG.minRadiusMeters} meters (${WAREHOUSE_CONFIG.minRadiusKm} km).`,
+      };
+    }
+    if (rawValue > WAREHOUSE_CONFIG.maxRadiusMeters) {
+      return {
+        valid: false,
+        radiusKm: NaN,
+        radiusMeters: rawValue,
+        error: `Delivery radius cannot exceed ${WAREHOUSE_CONFIG.maxRadiusMeters.toLocaleString()} meters (${WAREHOUSE_CONFIG.maxRadiusKm} km).`,
+      };
+    }
+    const radiusKm = normalizeRadiusToKm(rawValue, 'm');
+    return {
+      valid: true,
+      radiusKm,
+      radiusMeters: Math.round(rawValue),
+      error: null,
+    };
+  }
+
+  if (rawValue < WAREHOUSE_CONFIG.minRadiusKm) {
+    return {
+      valid: false,
+      radiusKm: rawValue,
+      radiusMeters: Math.round(rawValue * 1000),
+      error: `Delivery radius must be at least ${WAREHOUSE_CONFIG.minRadiusKm} km (${WAREHOUSE_CONFIG.minRadiusMeters} m).`,
+    };
+  }
+  if (rawValue > WAREHOUSE_CONFIG.maxRadiusKm) {
+    return {
+      valid: false,
+      radiusKm: rawValue,
+      radiusMeters: Math.round(rawValue * 1000),
+      error: `Delivery radius cannot exceed ${WAREHOUSE_CONFIG.maxRadiusKm} km (${WAREHOUSE_CONFIG.maxRadiusMeters.toLocaleString()} m).`,
+    };
+  }
+  const radiusKm = normalizeRadiusToKm(rawValue, 'km');
+  return {
+    valid: true,
+    radiusKm,
+    radiusMeters: Math.round(radiusKm * 1000),
+    error: null,
+  };
 }
 
 export function validateCoordinates(lat: number, lng: number): string | null {

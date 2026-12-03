@@ -192,7 +192,7 @@ export interface Farmer {
   phone: string;
   email: string;
   address: string;
-  village: string;
+  village?: string;
   district: string;
   state: string;
   pincode?: string;
@@ -360,6 +360,7 @@ export interface AppSettings {
   supportPhone: string;
   businessAddress: string;
   deliveryCharge: number;
+  deliveryChargePerKm: number;
   freeDeliveryAbove: number;
   minOrderValue: number;
   standardDeliveryMins: number;

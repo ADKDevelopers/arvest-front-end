@@ -25,7 +25,7 @@ export function filterVendors(
     if (
       q &&
       !f.name.toLowerCase().includes(q) &&
-      !f.village.toLowerCase().includes(q) &&
+      !(f.village || '').toLowerCase().includes(q) &&
       !f.district.toLowerCase().includes(q)
     ) {
       return false;

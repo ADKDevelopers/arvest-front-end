@@ -11,7 +11,7 @@ import { Modal } from '../../components/ui/Modal';
 import { SelectionField } from '../../components/ui/SearchableSelectionDialog';
 
 export const ProductsPage: React.FC = () => {
-  const { products, categories, farmers, updateProduct } = useApp();
+  const { products, categories, farmers } = useApp();
   const navigate = useNavigate();
 
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
@@ -182,7 +182,6 @@ export const ProductsPage: React.FC = () => {
                   <th className="px-4 py-3.5">Selling Price</th>
                   <th className="px-4 py-3.5">MRP</th>
                   <th className="px-4 py-3.5">Stock</th>
-                  <th className="px-4 py-3.5">Availability</th>
                   <th className="px-4 py-3.5">Status</th>
                   <th className="px-4 py-3.5 text-right">Actions</th>
                 </tr>
@@ -228,19 +227,6 @@ export const ProductsPage: React.FC = () => {
                       >
                         {p.stockQuantity} {p.unit}
                       </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <button
-                        type="button"
-                        onClick={() => updateProduct(p.id, { isAvailable: !p.isAvailable })}
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          p.isAvailable
-                            ? 'bg-emerald-50 text-[#2E8B57]'
-                            : 'bg-stone-100 text-stone-500'
-                        }`}
-                      >
-                        {p.isAvailable ? 'In App' : 'Hidden'}
-                      </button>
                     </td>
                     <td className="px-4 py-3.5">
                       <StatusBadge status={p.status} />

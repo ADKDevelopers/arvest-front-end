@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { Category } from '../../types';
 import { PageHeader } from '../../components/ui/Common';
 import { Modal } from '../../components/ui/Modal';
+import { ImageUploadField } from '../../components/ui/ImageUploadField';
 
 export const CategoriesPage: React.FC = () => {
   const { categories, products, addCategory, updateCategory } = useApp();
@@ -21,6 +22,7 @@ export const CategoriesPage: React.FC = () => {
     setEditing(null);
     setName('');
     setDescription('');
+    setImage('');
     setModalOpen(true);
   };
 
@@ -72,17 +74,28 @@ export const CategoriesPage: React.FC = () => {
           return (
             <div
               key={cat.id}
-              className="neu-surface overflow-hidden rounded-2xl"
+              className="neu-surface flex h-full flex-col overflow-hidden rounded-2xl"
             >
-              <img src={cat.image} alt={cat.name} className="h-40 w-full object-cover" />
-              <div className="p-5">
-                <div className="flex items-center justify-between">
+              {cat.image ? (
+                <img src={cat.image} alt={cat.name} className="h-40 w-full shrink-0 object-cover" />
+              ) : (
+                <div className="flex h-40 w-full shrink-0 items-center justify-center bg-[#F7F8F3] text-xs font-medium text-[#718078]">
+                  No category image
+                </div>
+              )}
+              <div className="flex flex-1 flex-col p-5">
+                <div className="flex items-start justify-between gap-2">
                   <h3 className="font-display text-lg font-bold text-[#17251D]">{cat.name}</h3>
-                  <span className="rounded-full bg-[#F7F8F3] px-2.5 py-0.5 text-xs font-semibold text-[#174D35]">
+                  <span className="shrink-0 rounded-full bg-[#F7F8F3] px-2.5 py-0.5 text-xs font-semibold text-[#174D35]">
                     {count} products
                   </span>
                 </div>
-                <p className="mt-1.5 text-xs text-[#718078]">{cat.description}</p>
+                <p
+                  title={cat.description}
+                  className="mt-1.5 flex-1 text-xs leading-relaxed text-[#718078] line-clamp-3"
+                >
+                  {cat.description}
+                </p>
                 <div className="mt-4 flex items-center justify-between border-t border-[#E6EBE5] pt-3">
                   <button
                     type="button"
@@ -146,14 +159,11 @@ export const CategoriesPage: React.FC = () => {
               className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 text-sm"
             />
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-[#17251D]">Image URL</label>
-            <input
-              value={image}
-              onChange={(e) => setImage(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 text-xs"
-            />
-          </div>
+          <ImageUploadField
+            label="Category Image"
+            value={image}
+            onChange={setImage}
+          />
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#17251D]">Description</label>
             <textarea

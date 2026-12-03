@@ -52,7 +52,6 @@ export const SettingsPage: React.FC = () => {
     { id: 'Permissions', label: 'Roles & Permissions', icon: Shield },
     { id: 'Delivery', label: 'Delivery Settings', icon: Truck },
     { id: 'Payments', label: 'Payment Methods', icon: CreditCard },
-    { id: 'Notifications', label: 'Notifications', icon: Bell },
     { id: 'Security', label: 'Security', icon: Lock },
   ];
 
@@ -209,10 +208,22 @@ export const SettingsPage: React.FC = () => {
               <h2 className="font-display text-base font-bold text-[#17251D]">Delivery Configuration</h2>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold">Delivery Charge (₹)</label>
+                  <label className="mb-1 block text-xs font-semibold">Base Delivery Charge (₹)</label>
                   <NumericInput
                     value={settings.deliveryCharge}
-                    onChange={(v) => updateSettings({ deliveryCharge: v === '' ? 0 : v })}
+                    onChange={(v) =>
+                      updateSettings({ deliveryCharge: v === '' || v < 0 ? 0 : v })
+                    }
+                    className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 font-mono text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Per-KM Delivery Rate (₹/km)</label>
+                  <NumericInput
+                    value={settings.deliveryChargePerKm}
+                    onChange={(v) =>
+                      updateSettings({ deliveryChargePerKm: v === '' || v < 0 ? 0 : v })
+                    }
                     className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 font-mono text-sm"
                   />
                 </div>
@@ -220,21 +231,24 @@ export const SettingsPage: React.FC = () => {
                   <label className="mb-1 block text-xs font-semibold">Min Order Value (₹)</label>
                   <NumericInput
                     value={settings.minOrderValue}
-                    onChange={(v) => updateSettings({ minOrderValue: v === '' ? 0 : v })}
-                    className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 font-mono text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold">Target Delivery (mins)</label>
-                  <NumericInput
-                    value={settings.standardDeliveryMins}
-                    onChange={(v) =>
-                      updateSettings({ standardDeliveryMins: v === '' ? 0 : v })
-                    }
+                    onChange={(v) => {
+                      if (v === '' || !Number.isFinite(v) || v < 0) {
+                        showToast({
+                          title: 'Minimum order value must be 0 or greater',
+                          variant: 'error',
+                        });
+                        return;
+                      }
+                      updateSettings({ minOrderValue: v });
+                    }}
                     className="h-10 w-full rounded-xl border border-[#E6EBE5] px-3 font-mono text-sm"
                   />
                 </div>
               </div>
+              <p className="text-[11px] text-[#718078]">
+                Active rate: ₹{settings.deliveryCharge} base + ₹{settings.deliveryChargePerKm}/km
+                (calculated from warehouse distance) • Min Order: ₹{settings.minOrderValue}
+              </p>
             </div>
           )}
 
